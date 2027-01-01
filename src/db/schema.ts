@@ -57,8 +57,11 @@ export const workers = pgTable(
     organizationId: uuid("organization_id")
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
+    /** null = Direct (our own internal employee), otherwise assigned client ID */
+    clientId: uuid("client_id"),
     name: text("name").notNull(),
     email: text("email").unique(),
+    phone: text("phone"),
     role: text("role").notNull(),
     department: text("department").notNull(),
     type: workerTypeEnum("type").notNull().default("agent"),
@@ -201,4 +204,314 @@ export const auditLogs = pgTable(
       .notNull(),
   },
   (table) => [index("audit_org_idx").on(table.organizationId)]
+);
+
+export const requisitionPriorityEnum = pgEnum("requisition_priority", [
+  "low",
+  "medium",
+  "high",
+]);
+export const requisitionStatusEnum = pgEnum("requisition_status", [
+  "open",
+  "closing_soon",
+  "filled",
+]);
+export const candidateStageEnum = pgEnum("candidate_stage", [
+  "applied",
+  "screening",
+  "interview",
+  "offer",
+  "hired",
+]);
+export const candidateSourceEnum = pgEnum("candidate_source", [
+  "Referral",
+  "LinkedIn",
+  "Direct",
+  "Agency",
+]);
+export const clientSlaHealthEnum = pgEnum("client_sla_health", [
+  "healthy",
+  "watch",
+  "at_risk",
+]);
+export const clientStatusEnum = pgEnum("client_status", [
+  "active",
+  "onboarding",
+  "paused",
+]);
+export const leaveTypeEnum = pgEnum("leave_type", [
+  "Earned Leave",
+  "Sick Leave",
+  "Casual Leave",
+]);
+export const leaveStatusEnum = pgEnum("leave_status", [
+  "pending",
+  "approved",
+  "declined",
+]);
+export const statutoryStatusEnum = pgEnum("statutory_status", [
+  "ready",
+  "due_soon",
+  "filed",
+]);
+
+export const jobRequisitions = pgTable(
+  "job_requisitions",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    department: text("department").notNull(),
+    location: text("location").notNull(),
+    employmentType: text("employment_type").notNull().default("Full-Time"),
+    priority: requisitionPriorityEnum("priority").notNull().default("medium"),
+    openings: integer("openings").notNull().default(1),
+    applicants: integer("applicants").notNull().default(0),
+    hiringManager: text("hiring_manager").notNull(),
+    status: requisitionStatusEnum("status").notNull().default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("job_requisitions_org_idx").on(table.organizationId)]
+);
+
+export const candidates = pgTable(
+  "candidates",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    requisitionId: uuid("requisition_id").references(() => jobRequisitions.id, {
+      onDelete: "set null",
+    }),
+    name: text("name").notNull(),
+    roleTitle: text("role_title").notNull(),
+    department: text("department").notNull(),
+    experienceYears: integer("experience_years").notNull().default(0),
+    expectedCtcAnnualCents: integer("expected_ctc_annual_cents")
+      .notNull()
+      .default(0),
+    stage: candidateStageEnum("stage").notNull().default("applied"),
+    source: candidateSourceEnum("source").notNull().default("Direct"),
+    appliedAt: timestamp("applied_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("candidates_org_idx").on(table.organizationId),
+    index("candidates_stage_idx").on(table.stage),
+  ]
+);
+
+export const clients = pgTable(
+  "clients",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    industry: text("industry").notNull(),
+    contactName: text("contact_name").notNull(),
+    contactEmail: text("contact_email").notNull(),
+    contactPhone: text("contact_phone"),
+    employeeCount: integer("employee_count").notNull().default(0),
+    monthlyRetainerCents: integer("monthly_retainer_cents")
+      .notNull()
+      .default(0),
+    nextCycleDate: timestamp("next_cycle_date", { withTimezone: true }).notNull(),
+    slaHealth: clientSlaHealthEnum("sla_health").notNull().default("healthy"),
+    status: clientStatusEnum("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("clients_org_idx").on(table.organizationId)]
+);
+
+export const leaveRequests = pgTable(
+  "leave_requests",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    workerId: uuid("worker_id").references(() => workers.id, {
+      onDelete: "set null",
+    }),
+    workerName: text("worker_name").notNull(),
+    department: text("department").notNull(),
+    leaveType: leaveTypeEnum("leave_type").notNull(),
+    dateRange: text("date_range").notNull(),
+    days: integer("days").notNull(),
+    reason: text("reason").notNull(),
+    status: leaveStatusEnum("status").notNull().default("pending"),
+    reviewedByEmail: text("reviewed_by_email"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("leave_requests_org_idx").on(table.organizationId),
+    index("leave_requests_status_idx").on(table.status),
+  ]
+);
+
+export const statutoryDeadlines = pgTable(
+  "statutory_deadlines",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    code: text("code").notNull(),
+    dueDate: timestamp("due_date", { withTimezone: true }).notNull(),
+    owner: text("owner").notNull(),
+    status: statutoryStatusEnum("status").notNull().default("ready"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("statutory_deadlines_org_idx").on(table.organizationId)]
+);
+
+export const investmentCategoryEnum = pgEnum("investment_category", [
+  "equity",
+  "working_capital",
+  "infrastructure",
+  "equipment",
+  "operations",
+  "other",
+]);
+
+export const assetClassEnum = pgEnum("asset_class", [
+  "computer",
+  "movable",
+  "immovable",
+]);
+
+export const assetStatusEnum = pgEnum("asset_status", [
+  "active",
+  "in_repair",
+  "retired",
+]);
+
+export const financeScopeEnum = pgEnum("finance_scope", [
+  "payroll",
+  "company",
+]);
+
+export const financeEntryTypeEnum = pgEnum("finance_entry_type", [
+  "received",
+  "paid",
+  "pending_receivable",
+  "pending_payable",
+]);
+
+export const financeEntryStatusEnum = pgEnum("finance_entry_status", [
+  "open",
+  "settled",
+]);
+
+export const companyInvestments = pgTable(
+  "company_investments",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    category: investmentCategoryEnum("category").notNull().default("working_capital"),
+    investorName: text("investor_name").notNull(),
+    amountCents: integer("amount_cents").notNull().default(0),
+    investedDate: timestamp("invested_date", { withTimezone: true }).notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [index("company_investments_org_idx").on(table.organizationId)]
+);
+
+export const companyAssets = pgTable(
+  "company_assets",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    assetClass: assetClassEnum("asset_class").notNull().default("movable"),
+    category: text("category").notNull(),
+    serialOrTag: text("serial_or_tag"),
+    location: text("location"),
+    assignedTo: text("assigned_to"),
+    purchaseDate: timestamp("purchase_date", { withTimezone: true }).notNull(),
+    purchaseValueCents: integer("purchase_value_cents").notNull().default(0),
+    currentValueCents: integer("current_value_cents").notNull().default(0),
+    status: assetStatusEnum("status").notNull().default("active"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("company_assets_org_idx").on(table.organizationId),
+    index("company_assets_class_idx").on(table.assetClass),
+  ]
+);
+
+export const financeEntries = pgTable(
+  "finance_entries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    scope: financeScopeEnum("scope").notNull(),
+    entryType: financeEntryTypeEnum("entry_type").notNull(),
+    partyName: text("party_name").notNull(),
+    clientId: uuid("client_id").references(() => clients.id, {
+      onDelete: "set null",
+    }),
+    amountCents: integer("amount_cents").notNull().default(0),
+    entryDate: timestamp("entry_date", { withTimezone: true }).notNull(),
+    description: text("description"),
+    status: financeEntryStatusEnum("status").notNull().default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("finance_entries_org_idx").on(table.organizationId),
+    index("finance_entries_scope_idx").on(table.scope),
+    index("finance_entries_client_idx").on(table.clientId),
+  ]
 );

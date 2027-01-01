@@ -5,13 +5,13 @@ import * as schema from "./schema";
 type Database = ReturnType<typeof drizzle<typeof schema>>;
 
 const globalForDb = globalThis as unknown as {
-  sqlClient?: ReturnType<typeof postgres>;
-  drizzleDb?: Database;
+  __payrollSqlClientV3?: ReturnType<typeof postgres>;
+  __payrollDrizzleDbV3?: Database;
 };
 
 /**
- * Lazy PostgreSQL connection so builds and static analysis succeed
- * even before DATABASE_URL is configured locally.
+ * Lazy PostgreSQL connection using a single serialized connection in dev
+ * so remote transaction poolers and Next.js HMR never deadlock.
  */
 export function getDb(): Database {
   const connectionString = process.env.DATABASE_URL;
@@ -21,18 +21,24 @@ export function getDb(): Database {
     );
   }
 
-  if (!globalForDb.sqlClient) {
-    globalForDb.sqlClient = postgres(connectionString, {
-      max: 10,
+  if (!globalForDb.__payrollSqlClientV3) {
+    globalForDb.__payrollSqlClientV3 = postgres(connectionString, {
+      max: 1,
+      idle_timeout: 20,
+      connect_timeout: 10,
+      max_lifetime: 180,
       prepare: false,
+      fetch_types: false,
     });
   }
 
-  if (!globalForDb.drizzleDb) {
-    globalForDb.drizzleDb = drizzle(globalForDb.sqlClient, { schema });
+  if (!globalForDb.__payrollDrizzleDbV3) {
+    globalForDb.__payrollDrizzleDbV3 = drizzle(globalForDb.__payrollSqlClientV3, {
+      schema,
+    });
   }
 
-  return globalForDb.drizzleDb;
+  return globalForDb.__payrollDrizzleDbV3;
 }
 
 export { schema };

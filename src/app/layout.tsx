@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { AppShell } from "@/components/layout/app-shell";
+import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AgentPayroll — AI-First Payroll Platform",
+  title: "VETANAM — Balanced Enterprise Payroll & Compliance",
   description:
-    "Modern Next.js payroll platform built for AI-agent workforces with double-entry ledger accounting and human approval gates.",
+    "VETANAM payroll platform symbolized by Tula — balance and precision. Automated salary payouts, tax compliance, double-entry ledger, JWT & OAuth 2.0 security, and dedicated Admin & Employee portals.",
 };
 
 export default function RootLayout({
@@ -29,8 +29,8 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full">
-        <AppShell>{children}</AppShell>
+      <body className="min-h-full bg-white text-[#0A2540]">
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );
