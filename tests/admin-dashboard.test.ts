@@ -234,7 +234,10 @@ describe("admin CRUD Zod validators", () => {
     assert.equal(summary.payrollNetMarginCents, 9_000_000);
     assert.equal(summary.payrollEmployeesCount, 1);
     assert.equal(summary.phoenixEmployeesCount, 1);
-    assert.equal(summary.totalInvestmentCents, 150_000_000);
+    assert.equal(summary.capitalInvestmentCents, 150_000_000);
+    assert.equal(summary.assetPurchaseTotalCents, 62_000_000);
+    assert.equal(summary.totalInvestmentCents, 62_000_000);
+    assert.equal(summary.currentAccountBalanceCents, 101_000_000);
     assert.equal(summary.companyRevenueCents, 39_000_000);
     assert.equal(summary.companyExpenditureCents, 4_500_000);
     assert.equal(summary.totalExpenditureCents, 20_500_000);

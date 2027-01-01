@@ -89,10 +89,16 @@ export function computeOwnerFinancialSummary(input: {
     0
   );
 
-  const totalInvestmentCents = input.investments.reduce(
+  const capitalInvestmentCents = input.investments.reduce(
     (sum, inv) => sum + Math.max(0, inv.amountCents),
     0
   );
+  const assetPurchaseTotalCents = input.assets.reduce(
+    (sum, asset) => sum + Math.max(0, asset.purchaseValueCents),
+    0
+  );
+  // Only asset purchases count as investment (no payroll, no double-counting bank capital).
+  const totalInvestmentCents = assetPurchaseTotalCents;
 
   const companyReceivedCents = sumEntries("company", "received");
   const companyPaidCents = sumEntries("company", "paid");
@@ -101,6 +107,13 @@ export function computeOwnerFinancialSummary(input: {
   const companyExpenditureCents = companyPaidCents + companyHoldPayableCents;
   const totalExpenditureCents =
     companyExpenditureCents + payrollPaidCents + payrollPendingToCandidateCents;
+  const currentAccountBalanceCents =
+    capitalInvestmentCents +
+    companyReceivedCents +
+    payrollReceivedCents -
+    assetPurchaseTotalCents -
+    companyPaidCents -
+    payrollPaidCents;
 
   const companyDirectRevenueCents = companyReceivedCents + companyPendingReceivableCents;
   const companyRevenueCents = companyDirectRevenueCents + payrollRevenueCents;
@@ -130,11 +143,14 @@ export function computeOwnerFinancialSummary(input: {
     payrollMonthlySalaryCents,
     phoenixMonthlySalaryCents,
     totalMonthlySalaryCents: payrollMonthlySalaryCents + phoenixMonthlySalaryCents,
+    capitalInvestmentCents,
+    assetPurchaseTotalCents,
     totalInvestmentCents,
     companyReceivedCents,
     companyPaidCents,
     companyPendingReceivableCents,
     companyHoldPayableCents,
+    currentAccountBalanceCents,
     companyExpenditureCents,
     totalExpenditureCents,
     companyRevenueCents,

@@ -17,6 +17,7 @@ import {
   TrendingUp,
   UserCheck,
   Users,
+  Wallet,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -59,23 +60,48 @@ export function AdminOwnerOverview({
       safeNum(s.payrollPaidCents) +
       safeNum(s.payrollPendingToCandidateCents);
 
-  const companyCards = [
+  const currentAccountBalanceCents =
+    typeof s.currentAccountBalanceCents === "number" &&
+    Number.isFinite(s.currentAccountBalanceCents)
+      ? s.currentAccountBalanceCents
+      : safeNum(s.capitalInvestmentCents) +
+        safeNum(s.companyReceivedCents) +
+        safeNum(s.payrollReceivedCents) -
+        safeNum(s.assetPurchaseTotalCents) -
+        safeNum(s.companyPaidCents) -
+        safeNum(s.payrollPaidCents);
+
+  const primaryAccountCards = [
+    {
+      label: "Current Account Balance",
+      value: formatCurrency(currentAccountBalanceCents),
+      sub: "Capital & inflows − outflows",
+      icon: Wallet,
+      accent:
+        currentAccountBalanceCents >= 0
+          ? "bg-emerald-50 text-emerald-700"
+          : "bg-rose-50 text-rose-700",
+      tab: "company" as AdminTabId,
+    },
     {
       label: "Total Investment",
       value: formatCurrency(safeNum(s.totalInvestmentCents)),
-      sub: "Capital invested",
+      sub: `${s.totalAssetsCount} ${s.totalAssetsCount === 1 ? "asset" : "assets"} bought`,
       icon: PiggyBank,
       accent: "bg-indigo-50 text-indigo-700",
-      tab: "company" as AdminTabId,
+      tab: "assets" as AdminTabId,
     },
     {
       label: "Total Expenditure",
       value: formatCurrency(totalExpenditureCents),
-      sub: "Paid + hold",
+      sub: "Salaries, rent & non-return",
       icon: Receipt,
       accent: "bg-rose-50 text-rose-700",
       tab: "company" as AdminTabId,
     },
+  ];
+
+  const companyCards = [
     {
       label: "Total Revenue",
       value: formatCurrency(s.companyRevenueCents),
@@ -198,7 +224,33 @@ export function AdminOwnerOverview({
           </button>
         </div>
 
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3.5 sm:grid-cols-3">
+          {primaryAccountCards.map(({ label, value, sub, icon: Icon, accent, tab }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onNavigateTab(tab)}
+              className="rounded-2xl border border-slate-200/90 bg-white p-4 text-left transition-colors hover:border-slate-300 hover:bg-slate-50/40"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate text-xs font-medium text-slate-500">
+                  {label}
+                </p>
+                <span
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${accent}`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p className="mt-2.5 truncate text-lg font-semibold tracking-tight text-[#0A2540] tabular-nums xl:text-xl">
+                {value}
+              </p>
+              <p className="mt-1 truncate text-[11px] text-slate-500">{sub}</p>
+            </button>
+          ))}
+        </div>
+
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
           {companyCards.map(({ label, value, sub, icon: Icon, accent, tab }) => (
             <button
               key={label}
@@ -207,7 +259,7 @@ export function AdminOwnerOverview({
               className="rounded-2xl border border-slate-200/90 bg-white p-4 text-left transition-colors hover:border-slate-300 hover:bg-slate-50/40"
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-xs font-medium text-slate-500">
+                <p className="min-w-0 truncate text-xs font-medium text-slate-500">
                   {label}
                 </p>
                 <span

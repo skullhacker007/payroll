@@ -1,8 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-const DEV_DEFAULT_ADMIN_LOGIN_SLUG = "vetanam-vault";
-const DEV_DEFAULT_ADMIN_ACCESS_KEY = "Vetanam-Sec-2027!";
-
 function safeEqualSecret(provided: string, expected: string): boolean {
   const providedDigest = createHash("sha256").update(provided, "utf8").digest();
   const expectedDigest = createHash("sha256").update(expected, "utf8").digest();
@@ -11,32 +8,22 @@ function safeEqualSecret(provided: string, expected: string): boolean {
 
 /**
  * Secret URL slug for the hidden admin sign-in portal (/access/<slug>).
- * In production, ADMIN_LOGIN_SLUG MUST be configured; otherwise fail closed.
+ * Required in every environment; there is no built-in default. Returns null
+ * (fail closed) when ADMIN_LOGIN_SLUG is unset or shorter than 12 characters.
  */
 export function getAdminLoginSlug(): string | null {
   const configured = process.env.ADMIN_LOGIN_SLUG?.trim();
-  if (configured && configured.length >= 12) {
-    return configured;
-  }
-  if (process.env.NODE_ENV === "production") {
-    return null;
-  }
-  return DEV_DEFAULT_ADMIN_LOGIN_SLUG;
+  return configured && configured.length >= 12 ? configured : null;
 }
 
 /**
- * Secondary server-verified passkey required for administrator sign-in.
- * In production, ADMIN_ACCESS_KEY MUST be configured; otherwise fail closed.
+ * Secondary passkey required for administrator sign-in. Required in every
+ * environment; returns null (fail closed) when ADMIN_ACCESS_KEY is unset or
+ * shorter than 12 characters.
  */
 export function getAdminAccessKey(): string | null {
   const configured = process.env.ADMIN_ACCESS_KEY?.trim();
-  if (configured && configured.length >= 12) {
-    return configured;
-  }
-  if (process.env.NODE_ENV === "production") {
-    return null;
-  }
-  return DEV_DEFAULT_ADMIN_ACCESS_KEY;
+  return configured && configured.length >= 12 ? configured : null;
 }
 
 export function isValidAdminLoginSlug(candidate: string | undefined | null): boolean {

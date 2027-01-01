@@ -373,11 +373,14 @@ export interface OwnerFinancialSummary {
   payrollMonthlySalaryCents: number;
   phoenixMonthlySalaryCents: number;
   totalMonthlySalaryCents: number;
+  capitalInvestmentCents: number;
+  assetPurchaseTotalCents: number;
   totalInvestmentCents: number;
   companyReceivedCents: number;
   companyPaidCents: number;
   companyPendingReceivableCents: number;
   companyHoldPayableCents: number;
+  currentAccountBalanceCents: number;
   companyExpenditureCents: number;
   totalExpenditureCents: number;
   companyRevenueCents: number;

@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
+import { and, eq } from "drizzle-orm";
+import { getDb, schema } from "@/db";
 import { approveActionSchema } from "@/lib/validators/payroll";
 import { getRequestSession } from "@/server/auth/session";
+import {
+  getPrimaryOrganizationId,
+  recordAdminAudit,
+} from "@/server/services/admin-dashboard";
 import { isSameOriginRequest } from "@/server/security/csrf";
 import { checkRateLimit } from "@/server/security/rate-limit";
 import { getClientIp } from "@/server/security/sanitize";
@@ -46,13 +52,65 @@ export async function POST(request: Request) {
     );
   }
 
+  const organizationId = await getPrimaryOrganizationId();
+  const db = getDb();
+  const reviewedAt = new Date();
+
+  // Only a pending approval can be decided, so a decision is recorded once.
+  const [updated] = await db
+    .update(schema.agentApprovals)
+    .set({ status: parsed.data.decision, reviewedAt })
+    .where(
+      and(
+        eq(schema.agentApprovals.id, parsed.data.approvalId),
+        eq(schema.agentApprovals.organizationId, organizationId),
+        eq(schema.agentApprovals.status, "pending")
+      )
+    )
+    .returning({
+      id: schema.agentApprovals.id,
+      action: schema.agentApprovals.action,
+      status: schema.agentApprovals.status,
+      reviewedAt: schema.agentApprovals.reviewedAt,
+    });
+
+  if (!updated) {
+    const [existing] = await db
+      .select({ id: schema.agentApprovals.id })
+      .from(schema.agentApprovals)
+      .where(
+        and(
+          eq(schema.agentApprovals.id, parsed.data.approvalId),
+          eq(schema.agentApprovals.organizationId, organizationId)
+        )
+      )
+      .limit(1);
+    if (!existing) {
+      return NextResponse.json({ error: "Approval not found" }, { status: 404 });
+    }
+    return NextResponse.json(
+      { error: "This approval has already been decided" },
+      { status: 409 }
+    );
+  }
+
+  await recordAdminAudit({
+    organizationId,
+    actorName: session.name,
+    action: `approval_${parsed.data.decision}`,
+    resource: `approval:${updated.id}`,
+    outcome: "success",
+    metadata: {
+      action: updated.action,
+      reviewerNote: parsed.data.reviewerNote ?? null,
+    },
+  });
+
   return NextResponse.json({
-    approvalId: parsed.data.approvalId,
-    status: parsed.data.decision,
+    approvalId: updated.id,
+    status: updated.status,
     reviewedBy: session.email,
     reviewerNote: parsed.data.reviewerNote ?? null,
-    reviewedAt: new Date().toISOString(),
-    message:
-      "Decision recorded in memory (connect DATABASE_URL to persist audit log).",
+    reviewedAt: (updated.reviewedAt ?? reviewedAt).toISOString(),
   });
 }

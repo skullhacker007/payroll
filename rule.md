@@ -50,3 +50,6 @@ These rules apply to every task, edit, component, and API route in this reposito
 - **High code quality first**: prioritize readability, strict TypeScript types, small cohesive functions, consistent naming, and clear error handling.
 - **Optimize where needed**: apply practical performance optimizations (avoid redundant renders, allocations, N+1 queries, and unnecessary dynamic work; leverage server components, streaming `<Suspense>`, and caching appropriately) and briefly note key optimizations when applied.
 - **Real-world production standard (no dummy data)**: build for real-world deployment — never introduce dummy data, mock bypasses, or leak OTPs, test codes, secrets, or passkeys in UI text or API responses in production. *(Temporary dev-only exception: `NODE_ENV === "development"` may expose a server-backed admin demo sign-in trigger that never ships credentials/passkeys to the client and returns 404 outside development.)*
+
+## 7. Concise Agent Replies
+- Keep every reply to **1–2 short lines** with only the essential result, blocker, or next step — no long descriptions, recaps, or filler.

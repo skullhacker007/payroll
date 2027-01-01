@@ -28,5 +28,6 @@ Always read and follow [rule.md](./rule.md) on every task in this repository wit
 - **Full protection & zero vulnerabilities**: server-side validation, strict auth/RBAC, parameterized queries, HttpOnly/CSRF/XSS protections, no leaked secrets, never compromise security, and run `pnpm typecheck`, `pnpm lint`, and relevant tests.
 - **Code quality, complete tests & optimization**: deliver complete working code (no stubs), full test coverage (happy path, edge cases, security boundaries), natural human-written idiomatic style (no robotic/boilerplate AI code), high code quality as top priority, and practical optimizations noted where applied.
 - **Real-world production standard (no dummy data)**: never introduce dummy data, mock bypasses, or expose OTPs, test codes, secrets, or passkeys in UI or API responses in production. *(Temporary dev-only exception: `NODE_ENV === "development"` may expose a server-backed admin demo sign-in trigger that never ships credentials/passkeys to the client and returns 404 outside development.)*
+- **Concise agent replies**: keep every reply to 1–2 short lines with only essential info — no long descriptions or filler.
 
 <!-- END:project-rules -->

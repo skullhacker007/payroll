@@ -27,6 +27,11 @@ import {
   sanitizePlainText,
 } from "../src/server/security/sanitize";
 
+const TEST_ADMIN_SLUG = "test-admin-slug-2027";
+const TEST_ADMIN_KEY = "test-admin-key-2027";
+process.env.ADMIN_LOGIN_SLUG = TEST_ADMIN_SLUG;
+process.env.ADMIN_ACCESS_KEY = TEST_ADMIN_KEY;
+
 const SAMPLE_USER = {
   userId: "usr-test-1",
   email: "tester@vetanam.in",
@@ -171,11 +176,11 @@ describe("XSS, Open Redirect, CSRF & Rate Limit", () => {
     assert.ok(blocked.retryAfterSeconds > 0);
   });
   it("validates secret admin slug and passkey in constant time", () => {
-    assert.equal(isValidAdminLoginSlug("vetanam-vault"), true);
+    assert.equal(isValidAdminLoginSlug(TEST_ADMIN_SLUG), true);
     assert.equal(isValidAdminLoginSlug("admin"), false);
     assert.equal(isValidAdminLoginSlug(""), false);
 
-    assert.equal(isValidAdminAccessKey("Vetanam-Sec-2027!"), true);
+    assert.equal(isValidAdminAccessKey(TEST_ADMIN_KEY), true);
     assert.equal(isValidAdminAccessKey("wrong-passkey"), false);
     assert.equal(isValidAdminAccessKey(undefined), false);
   });
@@ -196,8 +201,8 @@ describe("XSS, Open Redirect, CSRF & Rate Limit", () => {
       delete env.ADMIN_ACCESS_KEY;
 
       assert.throws(() => signJwt(SAMPLE_USER, "access"), /Missing required JWT_SECRET/);
-      assert.equal(isValidAdminLoginSlug("vetanam-vault"), false);
-      assert.equal(isValidAdminAccessKey("Vetanam-Sec-2027!"), false);
+      assert.equal(isValidAdminLoginSlug(TEST_ADMIN_SLUG), false);
+      assert.equal(isValidAdminAccessKey(TEST_ADMIN_KEY), false);
     } finally {
       env.NODE_ENV = prevNodeEnv;
       if (prevJwt !== undefined) env.JWT_SECRET = prevJwt;

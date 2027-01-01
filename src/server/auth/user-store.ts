@@ -23,29 +23,44 @@ const globalForUsers = globalThis as unknown as {
   __agentPayrollUsersVersion?: number;
 };
 
+/**
+ * Development-only seed accounts. Passwords come from environment variables,
+ * never from source. Production seeds nothing; accounts must come from the database.
+ */
 function createInitialUsers(): StoredUser[] {
-  return [
-    {
+  if (process.env.NODE_ENV !== "development") return [];
+
+  const users: StoredUser[] = [];
+  const adminPassword = process.env.DEV_SEED_ADMIN_PASSWORD;
+  const employeePassword = process.env.DEV_SEED_EMPLOYEE_PASSWORD;
+
+  if (adminPassword) {
+    users.push({
       id: "usr-admin-01",
       name: "A. Chowdary",
       email: "admin@agentpayroll.com",
       role: "admin",
       department: "Executive",
       title: "Founder & Approval Authority",
-      passwordHash: hashPassword("K4$wZ8!nM2@xP9"),
+      passwordHash: hashPassword(adminPassword),
       createdAt: "2026-12-01T09:00:00Z",
-    },
-    {
+    });
+  }
+
+  if (employeePassword) {
+    users.push({
       id: "usr-emp-01",
       name: "Priya Nair",
       email: "employee@agentpayroll.com",
       role: "user",
       department: "Engineering",
       title: "Senior Software Engineer",
-      passwordHash: hashPassword("Vtn#R7kQ9!pL2m"),
+      passwordHash: hashPassword(employeePassword),
       createdAt: "2026-12-05T10:30:00Z",
-    },
-  ];
+    });
+  }
+
+  return users;
 }
 
 function getUsers(): StoredUser[] {

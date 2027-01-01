@@ -11,6 +11,7 @@ import {
   Receipt,
   Trash2,
   TrendingUp,
+  Wallet,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -137,21 +138,45 @@ export function AdminCompanyPanel({
       safeNum(s.payrollPaidCents) +
       safeNum(s.payrollPendingToCandidateCents);
 
-  const companyKpis = [
+  const currentAccountBalanceCents =
+    typeof s.currentAccountBalanceCents === "number" &&
+    Number.isFinite(s.currentAccountBalanceCents)
+      ? s.currentAccountBalanceCents
+      : safeNum(s.capitalInvestmentCents) +
+        safeNum(s.companyReceivedCents) +
+        safeNum(s.payrollReceivedCents) -
+        safeNum(s.assetPurchaseTotalCents) -
+        safeNum(s.companyPaidCents) -
+        safeNum(s.payrollPaidCents);
+
+  const primaryAccountKpis = [
+    {
+      label: "Current Account Balance",
+      value: formatCurrency(currentAccountBalanceCents),
+      sub: "Capital & inflows − outflows",
+      icon: Wallet,
+      accent:
+        currentAccountBalanceCents >= 0
+          ? "bg-emerald-50 text-emerald-700"
+          : "bg-rose-50 text-rose-700",
+    },
     {
       label: "Total Investment",
       value: formatCurrency(safeNum(s.totalInvestmentCents)),
-      sub: `${investments.length} entries`,
+      sub: `${s.totalAssetsCount} ${s.totalAssetsCount === 1 ? "asset" : "assets"} bought`,
       icon: PiggyBank,
       accent: "bg-indigo-50 text-indigo-700",
     },
     {
       label: "Total Expenditure",
       value: formatCurrency(totalExpenditureCents),
-      sub: `Direct ${formatCurrency(companyExpenditureCents)} + Payroll`,
+      sub: "Salaries, rent & non-return",
       icon: Receipt,
       accent: "bg-rose-50 text-rose-700",
     },
+  ];
+
+  const companyKpis = [
     {
       label: "Total Revenue",
       value: formatCurrency(s.companyRevenueCents),
@@ -187,27 +212,52 @@ export function AdminCompanyPanel({
 
   return (
     <div className="space-y-6">
-      <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-        {companyKpis.map(({ label, value, sub, icon: Icon, accent }) => (
-          <Card key={label} className="rounded-2xl border-slate-200/90">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-xs font-medium text-slate-500">
-                  {label}
+      <section className="space-y-3.5">
+        <div className="grid gap-3.5 sm:grid-cols-3">
+          {primaryAccountKpis.map(({ label, value, sub, icon: Icon, accent }) => (
+            <Card key={label} className="rounded-2xl border-slate-200/90">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-xs font-medium text-slate-500">
+                    {label}
+                  </p>
+                  <span
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${accent}`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <p className="mt-2.5 truncate text-lg font-semibold text-[#0A2540] tabular-nums xl:text-xl">
+                  {value}
                 </p>
-                <span
-                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${accent}`}
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-              </div>
-              <p className="mt-2.5 truncate text-lg font-semibold text-[#0A2540] tabular-nums xl:text-xl">
-                {value}
-              </p>
-              <p className="mt-1 truncate text-[11px] text-slate-500">{sub}</p>
-            </CardContent>
-          </Card>
-        ))}
+                <p className="mt-1 truncate text-[11px] text-slate-500">{sub}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {companyKpis.map(({ label, value, sub, icon: Icon, accent }) => (
+            <Card key={label} className="rounded-2xl border-slate-200/90">
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-xs font-medium text-slate-500">
+                    {label}
+                  </p>
+                  <span
+                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${accent}`}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                </div>
+                <p className="mt-2.5 truncate text-lg font-semibold text-[#0A2540] tabular-nums xl:text-xl">
+                  {value}
+                </p>
+                <p className="mt-1 truncate text-[11px] text-slate-500">{sub}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </section>
 
       <Card className="rounded-2xl border-slate-200/90">
