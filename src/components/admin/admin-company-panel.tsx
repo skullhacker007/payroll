@@ -145,7 +145,6 @@ export function AdminCompanyPanel({
       : safeNum(s.capitalInvestmentCents) +
         safeNum(s.companyReceivedCents) +
         safeNum(s.payrollReceivedCents) -
-        safeNum(s.assetPurchaseTotalCents) -
         safeNum(s.companyPaidCents) -
         safeNum(s.payrollPaidCents);
 

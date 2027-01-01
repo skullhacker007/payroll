@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ArrowDownLeft,
+  ArrowUpRight,
   Boxes,
   Building2,
   Landmark,
@@ -31,6 +33,20 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: LayoutDashboard,
   },
   {
+    id: "inflow",
+    href: "/admin?tab=inflow",
+    label: "Inflow",
+    mobileLabel: "Inflow",
+    icon: ArrowDownLeft,
+  },
+  {
+    id: "outflow",
+    href: "/admin?tab=outflow",
+    label: "Outflow",
+    mobileLabel: "Outflow",
+    icon: ArrowUpRight,
+  },
+  {
     id: "company",
     href: "/admin?tab=company",
     label: "Dot Phoenix",
@@ -40,7 +56,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   {
     id: "assets",
     href: "/admin?tab=assets",
-    label: "Computers & Assets",
+    label: "Assets",
     mobileLabel: "Assets",
     icon: Boxes,
   },

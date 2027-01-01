@@ -182,7 +182,7 @@ async function fetchAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
   const db = getDb();
   const organizationId = await getPrimaryOrganizationId();
 
-  // Serialized intentionally to match `max: 1` dev pooler in src/db/index.ts
+  // Serialized intentionally to match `max: 1` pooler in src/db/index.ts
   const employeeRows = await db
     .select()
     .from(schema.workers)

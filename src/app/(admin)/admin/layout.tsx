@@ -11,17 +11,7 @@ async function AdminAuthGate({ children }: { children: React.ReactNode }) {
     notFound();
   }
 
-  return (
-    <AdminShell
-      user={{
-        name: session.name,
-        email: session.email,
-        department: session.department,
-      }}
-    >
-      {children}
-    </AdminShell>
-  );
+  return <AdminShell>{children}</AdminShell>;
 }
 
 export default function AdminLayout({

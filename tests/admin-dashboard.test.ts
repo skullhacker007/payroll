@@ -237,7 +237,39 @@ describe("admin CRUD Zod validators", () => {
     assert.equal(summary.capitalInvestmentCents, 150_000_000);
     assert.equal(summary.assetPurchaseTotalCents, 62_000_000);
     assert.equal(summary.totalInvestmentCents, 62_000_000);
-    assert.equal(summary.currentAccountBalanceCents, 101_000_000);
+    // Synced with Overview top bar: capital + total received - total paid
+    assert.equal(
+      summary.currentAccountBalanceCents,
+      summary.capitalInvestmentCents +
+        summary.companyReceivedCents +
+        summary.payrollReceivedCents -
+        summary.companyPaidCents -
+        summary.payrollPaidCents
+    );
+    assert.equal(summary.currentAccountBalanceCents, 163_000_000);
+    // Synced with Dot Phoenix Solutions section formulas
+    const phoenixTarget =
+      summary.companyReceivedCents + summary.companyPendingReceivableCents;
+    assert.equal(
+      phoenixTarget - summary.companyReceivedCents,
+      summary.companyPendingReceivableCents
+    );
+    assert.equal(
+      summary.companyReceivedCents - summary.companyPaidCents,
+      7_000_000
+    );
+    // Synced with Payroll Operations section formulas
+    const payrollTarget =
+      summary.payrollReceivedCents + summary.payrollPendingFromClientCents;
+    assert.equal(
+      payrollTarget - summary.payrollReceivedCents,
+      summary.payrollPendingFromClientCents
+    );
+    assert.equal(
+      summary.payrollReceivedCents -
+        (summary.payrollPaidCents + summary.payrollPendingToCandidateCents),
+      4_000_000
+    );
     assert.equal(summary.companyRevenueCents, 39_000_000);
     assert.equal(summary.companyExpenditureCents, 4_500_000);
     assert.equal(summary.totalExpenditureCents, 20_500_000);

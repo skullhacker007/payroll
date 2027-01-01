@@ -10,6 +10,8 @@ import { AdminAssetsPanel } from "./admin-assets-panel";
 import { AdminClientsPanel } from "./admin-clients-panel";
 import { AdminCompanyPanel } from "./admin-company-panel";
 import { AdminEmployeesContactsPanel } from "./admin-employees-contacts-panel";
+import { AdminInflowPanel } from "./admin-inflow-panel";
+import { AdminOutflowPanel } from "./admin-outflow-panel";
 import { AdminOwnerOverview } from "./admin-owner-overview";
 import { AdminPayrollAnalysisPanel } from "./admin-payroll-analysis-panel";
 
@@ -20,6 +22,8 @@ interface AdminDashboardClientProps {
 
 const VALID_TABS = new Set<AdminTabId>([
   "overview",
+  "inflow",
+  "outflow",
   "payroll",
   "clients",
   "company",
@@ -101,6 +105,8 @@ export function AdminDashboardClient({
   const activeSectionMeta = useMemo(() => {
     const map: Record<AdminTabId, string> = {
       overview: "Overview",
+      inflow: "Inflow",
+      outflow: "Outflow",
       company: "Financials",
       assets: "Assets Registry",
       employees: "Employees & Contacts",
@@ -194,9 +200,23 @@ export function AdminDashboardClient({
           {activeTab === "overview" && (
             <AdminOwnerOverview
               ownerSummary={snapshot.ownerSummary}
-              salaryRanges={snapshot.salaryRanges}
-              clients={snapshot.clients}
+              financeEntries={snapshot.financeEntries}
               onNavigateTab={handleNavigateTab}
+            />
+          )}
+
+          {activeTab === "inflow" && (
+            <AdminInflowPanel
+              ownerSummary={snapshot.ownerSummary}
+              financeEntries={snapshot.financeEntries}
+            />
+          )}
+
+          {activeTab === "outflow" && (
+            <AdminOutflowPanel
+              ownerSummary={snapshot.ownerSummary}
+              financeEntries={snapshot.financeEntries}
+              salaryRanges={snapshot.salaryRanges}
             />
           )}
 

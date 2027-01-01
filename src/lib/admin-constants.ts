@@ -111,7 +111,6 @@ export function computeOwnerFinancialSummary(input: {
     capitalInvestmentCents +
     companyReceivedCents +
     payrollReceivedCents -
-    assetPurchaseTotalCents -
     companyPaidCents -
     payrollPaidCents;
 

@@ -7,14 +7,9 @@ import { LogoutButton } from "./logout-button";
 
 interface AdminShellProps {
   children: React.ReactNode;
-  user: {
-    name: string;
-    email: string;
-    department: string;
-  };
 }
 
-export function AdminShell({ children, user }: AdminShellProps) {
+export function AdminShell({ children }: AdminShellProps) {
   return (
     <div className="flex min-h-dvh bg-slate-50 text-[#0A2540]">
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col bg-[#0A2540] text-white md:flex">
@@ -50,12 +45,6 @@ export function AdminShell({ children, user }: AdminShellProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-3">
-            <div className="hidden min-w-0 text-right sm:block">
-              <p className="truncate text-xs font-semibold text-[#0A2540]">
-                {user.name}
-              </p>
-              <p className="truncate text-[11px] text-slate-500">{user.email}</p>
-            </div>
             <LogoutButton className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-100 px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200 hover:text-[#0A2540] disabled:opacity-60 sm:min-h-9 sm:rounded-lg" />
           </div>
         </header>

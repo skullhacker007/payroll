@@ -289,6 +289,8 @@ export interface AnnualCtcBreakdown {
 
 export type AdminTabId =
   | "overview"
+  | "inflow"
+  | "outflow"
   | "payroll"
   | "clients"
   | "company"
