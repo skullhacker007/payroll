@@ -24,7 +24,10 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { useToast } from "@/components/ui/toast";
 import {
   DIRECT_EMPLOYER_NAME,
+  EMPLOYEE_DEPARTMENT_OPTIONS,
+  EMPLOYEE_ROLE_OPTIONS,
   estimateMonthlyPayrollLine,
+  getDepartmentForRole,
 } from "@/lib/admin-constants";
 import { parseApiError } from "@/lib/api-toast";
 import { formatCurrency, formatDate, formatStatusLabel } from "@/lib/utils";
@@ -82,7 +85,21 @@ export function AdminHrPanel({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("");
-  const [department, setDepartment] = useState("Engineering");
+  const [department, setDepartment] = useState("");
+
+  const roleOptions = useMemo(() => {
+    const set = new Set<string>(EMPLOYEE_ROLE_OPTIONS);
+    if (role.trim()) set.add(role.trim());
+    return Array.from(set);
+  }, [role]);
+
+  const departmentOptions = useMemo(() => {
+    const mapped = getDepartmentForRole(role);
+    if (mapped) return [mapped];
+    const set = new Set<string>(EMPLOYEE_DEPARTMENT_OPTIONS);
+    if (department.trim()) set.add(department.trim());
+    return Array.from(set);
+  }, [role, department]);
   const [clientId, setClientId] = useState<string>("direct");
   const [salaryInr, setSalaryInr] = useState("100000");
   const [status, setStatus] = useState<WorkerStatus>("active");
@@ -181,7 +198,7 @@ export function AdminHrPanel({
     setName("");
     setEmail("");
     setRole("");
-    setDepartment("Engineering");
+    setDepartment("");
     setClientId(selectedCompanyId ?? "direct");
     setSalaryInr("100000");
     setStatus("active");
@@ -193,7 +210,7 @@ export function AdminHrPanel({
     setName("");
     setEmail("");
     setRole("");
-    setDepartment("Engineering");
+    setDepartment("");
     setClientId(selectedCompanyId ?? "direct");
     setSalaryInr("100000");
     setStatus("active");
@@ -350,25 +367,43 @@ export function AdminHrPanel({
             <label htmlFor="emp-role" className="text-xs font-medium text-slate-700">
               Role / Designation
             </label>
-            <input
+            <select
               id="emp-role"
               required
               value={role}
-              onChange={(e) => setRole(e.target.value)}
+              onChange={(e) => {
+                const nextRole = e.target.value;
+                setRole(nextRole);
+                setDepartment(getDepartmentForRole(nextRole) ?? "");
+              }}
               className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
-            />
+            >
+              <option value="">Select role</option>
+              {roleOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="space-y-1">
             <label htmlFor="emp-dept" className="text-xs font-medium text-slate-700">
               Department
             </label>
-            <input
+            <select
               id="emp-dept"
               required
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
               className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
-            />
+            >
+              <option value="">Select department</option>
+              {departmentOptions.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
           </div>
           <div className="space-y-1">
             <label htmlFor="emp-group" className="text-xs font-medium text-slate-700">

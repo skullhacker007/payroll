@@ -15,6 +15,8 @@ const DDL_STATEMENTS = [
   `DO $$ BEGIN CREATE TYPE leave_type AS ENUM ('Earned Leave', 'Sick Leave', 'Casual Leave'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
   `DO $$ BEGIN CREATE TYPE leave_status AS ENUM ('pending', 'approved', 'declined'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
   `DO $$ BEGIN CREATE TYPE statutory_status AS ENUM ('ready', 'due_soon', 'filed'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;`,
+  `ALTER TYPE core.worker_status ADD VALUE IF NOT EXISTS 'deactive';`,
+  `ALTER TYPE client_status ADD VALUE IF NOT EXISTS 'deactive';`,
 
   // Tables (matching src/db/schema.ts 1:1)
   `CREATE TABLE IF NOT EXISTS job_requisitions (

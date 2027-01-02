@@ -17,7 +17,10 @@ import { useToast } from "@/components/ui/toast";
 import { parseApiError } from "@/lib/api-toast";
 import { formatCurrency, formatDate, formatStatusLabel } from "@/lib/utils";
 import {
+  EMPLOYEE_DEPARTMENT_OPTIONS,
+  EMPLOYEE_ROLE_OPTIONS,
   RECRUITMENT_STAGES,
+  getDepartmentForRole,
   getNextRecruitmentStage,
 } from "@/lib/admin-constants";
 import type {
@@ -56,7 +59,7 @@ export function AdminRecruitmentPanel({
   const [requisitionId, setRequisitionId] = useState<string>("");
   const [name, setName] = useState("");
   const [roleTitle, setRoleTitle] = useState("");
-  const [department, setDepartment] = useState("Engineering");
+  const [department, setDepartment] = useState("");
   const [experienceYears, setExperienceYears] = useState("4");
   const [expectedCtcLakhs, setExpectedCtcLakhs] = useState("18");
   const [source, setSource] = useState<
@@ -64,12 +67,40 @@ export function AdminRecruitmentPanel({
   >("Direct");
 
   const [reqTitle, setReqTitle] = useState("");
-  const [reqDepartment, setReqDepartment] = useState("Engineering");
+  const [reqDepartment, setReqDepartment] = useState("");
   const [reqLocation, setReqLocation] = useState("Bengaluru / Hybrid");
   const [reqType, setReqType] = useState<"Full-Time" | "Contract">("Full-Time");
   const [reqPriority, setReqPriority] = useState<"low" | "medium" | "high">("medium");
   const [reqOpenings, setReqOpenings] = useState("1");
   const [reqHiringManager, setReqHiringManager] = useState("");
+
+  const roleOptions = useMemo(() => {
+    const set = new Set<string>(EMPLOYEE_ROLE_OPTIONS);
+    if (roleTitle.trim()) set.add(roleTitle.trim());
+    return Array.from(set);
+  }, [roleTitle]);
+
+  const candidateDepartmentOptions = useMemo(() => {
+    const mapped = getDepartmentForRole(roleTitle);
+    if (mapped) return [mapped];
+    const set = new Set<string>(EMPLOYEE_DEPARTMENT_OPTIONS);
+    if (department.trim()) set.add(department.trim());
+    return Array.from(set);
+  }, [roleTitle, department]);
+
+  const reqRoleOptions = useMemo(() => {
+    const set = new Set<string>(EMPLOYEE_ROLE_OPTIONS);
+    if (reqTitle.trim()) set.add(reqTitle.trim());
+    return Array.from(set);
+  }, [reqTitle]);
+
+  const reqDepartmentOptions = useMemo(() => {
+    const mapped = getDepartmentForRole(reqTitle);
+    if (mapped) return [mapped];
+    const set = new Set<string>(EMPLOYEE_DEPARTMENT_OPTIONS);
+    if (reqDepartment.trim()) set.add(reqDepartment.trim());
+    return Array.from(set);
+  }, [reqTitle, reqDepartment]);
 
   const stageCounts = useMemo(() => {
     const counts: Record<RecruitmentStage, number> = {
@@ -320,25 +351,43 @@ export function AdminRecruitmentPanel({
                 <label htmlFor="req-title" className="text-xs font-medium text-slate-700">
                   Role Title
                 </label>
-                <input
+                <select
                   id="req-title"
                   required
                   value={reqTitle}
-                  onChange={(e) => setReqTitle(e.target.value)}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    setReqTitle(nextRole);
+                    setReqDepartment(getDepartmentForRole(nextRole) ?? "");
+                  }}
                   className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
-                />
+                >
+                  <option value="">Select role</option>
+                  {reqRoleOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label htmlFor="req-dept" className="text-xs font-medium text-slate-700">
                   Department
                 </label>
-                <input
+                <select
                   id="req-dept"
                   required
                   value={reqDepartment}
                   onChange={(e) => setReqDepartment(e.target.value)}
                   className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
-                />
+                >
+                  <option value="">Select department</option>
+                  {reqDepartmentOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label htmlFor="req-loc" className="text-xs font-medium text-slate-700">
@@ -488,25 +537,43 @@ export function AdminRecruitmentPanel({
                 <label htmlFor="can-role" className="text-xs font-medium text-slate-700">
                   Role Title
                 </label>
-                <input
+                <select
                   id="can-role"
                   required
                   value={roleTitle}
-                  onChange={(e) => setRoleTitle(e.target.value)}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    setRoleTitle(nextRole);
+                    setDepartment(getDepartmentForRole(nextRole) ?? "");
+                  }}
                   className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
-                />
+                >
+                  <option value="">Select role</option>
+                  {roleOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label htmlFor="can-dept" className="text-xs font-medium text-slate-700">
                   Department
                 </label>
-                <input
+                <select
                   id="can-dept"
                   required
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
                   className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
-                />
+                >
+                  <option value="">Select department</option>
+                  {candidateDepartmentOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label htmlFor="can-exp" className="text-xs font-medium text-slate-700">

@@ -43,6 +43,7 @@ export const clientStatusEnum = pgEnum("client_status", [
   "active",
   "onboarding",
   "paused",
+  "deactive",
 ]);
 export const leaveTypeEnum = pgEnum("leave_type", [
   "Earned Leave",

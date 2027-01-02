@@ -22,7 +22,12 @@ export async function POST(request: Request) {
 
   const response = NextResponse.json(
     { ok: true },
-    { headers: { "Cache-Control": "no-store" } }
+    {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate, private",
+        "Clear-Site-Data": '"cache", "storage"',
+      },
+    }
   );
   response.cookies.set(ACCESS_COOKIE_NAME, "", getClearCookieOptions("/"));
   response.cookies.set(

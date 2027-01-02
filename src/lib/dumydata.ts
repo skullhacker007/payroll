@@ -2,6 +2,8 @@ import {
   computeOwnerFinancialSummary,
   computeSalaryRangeBuckets,
 } from "@/lib/admin-constants";
+import { EMPLOYEE_PROFILE } from "@/server/services/employee-lifecycle";
+import { FEATURED_EMPLOYEE } from "@/server/services/mock-data";
 import type { AdminDashboardSnapshot } from "@/server/services/admin-dashboard";
 import type {
   AssetRecord,
@@ -68,6 +70,23 @@ const clients: ClientAccount[] = [
 
 const employees: WorkerSummary[] = [
   {
+    id: FEATURED_EMPLOYEE.id,
+    name: FEATURED_EMPLOYEE.name,
+    email: EMPLOYEE_PROFILE.email,
+    phone: EMPLOYEE_PROFILE.phone,
+    role: FEATURED_EMPLOYEE.role,
+    department: FEATURED_EMPLOYEE.department,
+    type: FEATURED_EMPLOYEE.type,
+    status: FEATURED_EMPLOYEE.status,
+    clientId: null,
+    clientName: null,
+    compensationCents: FEATURED_EMPLOYEE.compensationCents,
+    usageCostCents: 0,
+    currency: FEATURED_EMPLOYEE.currency,
+    autonomyLevel: FEATURED_EMPLOYEE.autonomyLevel,
+    lastRunAt: FEATURED_EMPLOYEE.lastRunAt,
+  },
+  {
     id: "emp-1",
     name: "Rohan Verma",
     email: "rohan.verma@dotphoenix.example",
@@ -103,10 +122,10 @@ const employees: WorkerSummary[] = [
   },
   {
     id: "emp-3",
-    name: "Karthik Sharma",
-    email: "karthik.sharma@dotphoenix.example",
+    name: "Kavya Reddy",
+    email: "hr@agentpayroll.com",
     phone: "+91 90001 10003",
-    role: "HR Coordinator",
+    role: "HR & People Operations Lead",
     department: "HR",
     type: "human",
     status: "active",
@@ -178,53 +197,53 @@ const investments: InvestmentRecord[] = [
     category: "working_capital",
     investorName: "Dot Phoenix Founders",
     amountCents: 10_000_000,
-    investedDate: "2027-01-01T00:00:00.000Z",
-    notes: "Founder capital amount of ₹1,00,000.",
+    investedDate: "2026-04-01T00:00:00.000Z",
+    notes: "Founder capital amount of ₹1,00,000 for 2026.",
   },
 ];
 
 const assets: AssetRecord[] = [
   {
     id: "asset-1",
-    name: "MacBook Pro 14\" Fleet (4 Units)",
+    name: "Laptop Workstation (Fleet)",
     assetClass: "computer",
     category: "Laptop",
-    serialOrTag: "DPS-LT-001..004",
+    serialOrTag: "DPS-LT-001",
     location: "Hyderabad HQ",
     assignedTo: "Operations & Finance",
-    purchaseDate: "2026-05-10T00:00:00.000Z",
-    purchaseValueCents: 52_000_000,
-    currentValueCents: 46_000_000,
+    purchaseDate: "2026-10-14T00:00:00.000Z",
+    purchaseValueCents: 2_800_000,
+    currentValueCents: 2_800_000,
     status: "active",
-    notes: "AppleCare+ active through 2029.",
+    notes: "Matched to Office Assets & Hardware ledger entry.",
   },
   {
     id: "asset-2",
-    name: "Workstation Desks & Ergonomic Chairs",
+    name: "Workstation Desk & Ergonomic Chair",
     assetClass: "movable",
     category: "Furniture",
     serialOrTag: "DPS-FR-010",
     location: "Hyderabad HQ",
     assignedTo: "Office Floor",
-    purchaseDate: "2026-05-20T00:00:00.000Z",
-    purchaseValueCents: 18_000_000,
-    currentValueCents: 16_000_000,
+    purchaseDate: "2026-10-14T00:00:00.000Z",
+    purchaseValueCents: 1_200_000,
+    currentValueCents: 1_200_000,
     status: "active",
-    notes: "12 seating bays.",
+    notes: "Matched to Office Assets & Hardware ledger entry.",
   },
   {
     id: "asset-3",
-    name: "Office Security Deposit",
+    name: "Office Utility Deposit",
     assetClass: "immovable",
     category: "Lease Deposit",
     serialOrTag: "DPS-DEP-001",
     location: "HITEC City, Hyderabad",
     assignedTo: "Admin",
-    purchaseDate: "2026-04-05T00:00:00.000Z",
-    purchaseValueCents: 40_000_000,
-    currentValueCents: 40_000_000,
+    purchaseDate: "2026-10-14T00:00:00.000Z",
+    purchaseValueCents: 1_000_000,
+    currentValueCents: 1_000_000,
     status: "active",
-    notes: "Refundable lease deposit.",
+    notes: "Refundable deposit matched to ledger.",
   },
 ];
 
@@ -249,8 +268,8 @@ const financeEntries: FinanceEntryRecord[] = [
     clientId: "client-2",
     clientName: "Horizon Logistics",
     amountCents: 15_000_000,
-    entryDate: "2027-01-03T00:00:00.000Z",
-    description: "Jan 2027 payroll funding received",
+    entryDate: "2026-12-08T00:00:00.000Z",
+    description: "Dec 2026 payroll funding received",
     status: "settled",
   },
   {
@@ -280,25 +299,25 @@ const financeEntries: FinanceEntryRecord[] = [
   {
     id: "fin-5",
     scope: "payroll",
-    entryType: "pending_payable",
+    entryType: "paid",
     partyName: "Contractor Settlements",
     clientId: "client-2",
     clientName: "Horizon Logistics",
     amountCents: 6_500_000,
-    entryDate: "2027-01-06T00:00:00.000Z",
-    description: "Scheduled payout batch",
-    status: "open",
+    entryDate: "2026-12-18T00:00:00.000Z",
+    description: "Payroll expenditure payout batch paid",
+    status: "settled",
   },
   {
     id: "fin-6",
     scope: "company",
     entryType: "received",
-    partyName: "Consulting Retainers",
+    partyName: "AA Infotech",
     clientId: null,
     clientName: null,
     amountCents: 15_000_000,
-    entryDate: "2027-01-04T00:00:00.000Z",
-    description: "Direct services revenue",
+    entryDate: "2026-11-12T00:00:00.000Z",
+    description: "Website retainer received",
     status: "settled",
   },
   {
@@ -309,7 +328,7 @@ const financeEntries: FinanceEntryRecord[] = [
     clientId: null,
     clientName: null,
     amountCents: 12_000_000,
-    entryDate: "2027-01-05T00:00:00.000Z",
+    entryDate: "2026-12-28T00:00:00.000Z",
     description: "Direct staff salaries",
     status: "settled",
   },
@@ -321,7 +340,7 @@ const financeEntries: FinanceEntryRecord[] = [
     clientId: null,
     clientName: null,
     amountCents: 5_000_000,
-    entryDate: "2027-01-05T00:00:00.000Z",
+    entryDate: "2026-10-14T00:00:00.000Z",
     description: "Laptops and workstation assets",
     status: "settled",
   },
@@ -333,7 +352,7 @@ const financeEntries: FinanceEntryRecord[] = [
     clientId: null,
     clientName: null,
     amountCents: 3_000_000,
-    entryDate: "2027-01-06T00:00:00.000Z",
+    entryDate: "2026-03-20T00:00:00.000Z",
     description: "Maintenance, rent, and utilities",
     status: "settled",
   },
@@ -341,12 +360,12 @@ const financeEntries: FinanceEntryRecord[] = [
     id: "fin-8",
     scope: "company",
     entryType: "pending_receivable",
-    partyName: "Advisory Invoice #104",
+    partyName: "AA Infotech",
     clientId: null,
     clientName: null,
     amountCents: 9_000_000,
-    entryDate: "2027-01-07T00:00:00.000Z",
-    description: "Due within 15 days",
+    entryDate: "2026-11-25T00:00:00.000Z",
+    description: "Website invoice pending",
     status: "open",
   },
   {
@@ -358,10 +377,17 @@ const financeEntries: FinanceEntryRecord[] = [
     clientName: null,
     amountCents: 4_200_000,
     entryDate: "2027-01-07T00:00:00.000Z",
-    description: "Monthly hosting and filing fees",
+    description: "Monthly hosting and maintenance fees",
     status: "open",
   },
 ];
+
+const totalGrossCents = employees.reduce(
+  (sum, e) => sum + e.compensationCents,
+  0
+);
+const totalTaxCents = 5_850_000;
+const totalNetCents = totalGrossCents - totalTaxCents;
 
 const payrollRuns: PayrollRunSummary[] = [
   {
@@ -370,9 +396,9 @@ const payrollRuns: PayrollRunSummary[] = [
     payDate: "2027-01-31T00:00:00.000Z",
     status: "awaiting_approval",
     workerCount: employees.length,
-    grossTotalCents: 49_700_000,
-    taxTotalCents: 5_850_000,
-    netTotalCents: 43_850_000,
+    grossTotalCents: totalGrossCents,
+    taxTotalCents: totalTaxCents,
+    netTotalCents: totalNetCents,
     preparedByAgent: "Payroll Ops",
   },
 ];
@@ -384,7 +410,7 @@ const ledgerEntries: LedgerEntryView[] = [
     accountCode: "5010",
     accountName: "Salaries Expense",
     entryType: "debit",
-    amountCents: 49_700_000,
+    amountCents: totalGrossCents,
     memo: "Monthly gross payroll accrual",
     createdAt: "2027-01-05T10:00:00.000Z",
   },
@@ -394,7 +420,7 @@ const ledgerEntries: LedgerEntryView[] = [
     accountCode: "2110",
     accountName: "Statutory Deductions Payable",
     entryType: "credit",
-    amountCents: 5_850_000,
+    amountCents: totalTaxCents,
     memo: "TDS, EPF & PT payable",
     createdAt: "2027-01-05T10:00:00.000Z",
   },
@@ -404,7 +430,7 @@ const ledgerEntries: LedgerEntryView[] = [
     accountCode: "1010",
     accountName: "Operating Bank Account",
     entryType: "credit",
-    amountCents: 43_850_000,
+    amountCents: totalNetCents,
     memo: "Net payroll disbursement",
     createdAt: "2027-01-05T10:00:00.000Z",
   },
@@ -455,7 +481,7 @@ const candidates: CandidateRecord[] = [
 const leaveRequests: LeaveRequestRecord[] = [
   {
     id: "leave-1",
-    workerName: "Karthik Sharma",
+    workerName: "Kavya Reddy",
     department: "HR",
     leaveType: "Casual Leave",
     dateRange: "Jan 18 - Jan 19, 2027",
@@ -484,13 +510,20 @@ const statutoryDeadlines: StatutoryDeadline[] = [
   },
 ];
 
-const departments: DepartmentSummary[] = [
-  { department: "Engineering", headcount: 2, monthlyCostCents: 20_700_000 },
-  { department: "Operations", headcount: 1, monthlyCostCents: 9_500_000 },
-  { department: "Finance", headcount: 1, monthlyCostCents: 8_200_000 },
-  { department: "Analytics", headcount: 1, monthlyCostCents: 6_500_000 },
-  { department: "HR", headcount: 1, monthlyCostCents: 4_800_000 },
-];
+const departmentMap = new Map<string, { headcount: number; monthlyCostCents: number }>();
+for (const emp of employees) {
+  const prev = departmentMap.get(emp.department) ?? {
+    headcount: 0,
+    monthlyCostCents: 0,
+  };
+  departmentMap.set(emp.department, {
+    headcount: prev.headcount + 1,
+    monthlyCostCents: prev.monthlyCostCents + emp.compensationCents,
+  });
+}
+const departments: DepartmentSummary[] = Array.from(departmentMap.entries())
+  .map(([department, stats]) => ({ department, ...stats }))
+  .sort((a, b) => b.monthlyCostCents - a.monthlyCostCents);
 
 const ownerSummary = computeOwnerFinancialSummary({
   employees,
@@ -527,12 +560,12 @@ export const DUMMY_ADMIN_DASHBOARD: AdminDashboardSnapshot = {
     phoenix: computeSalaryRangeBuckets(phoenixOnlyEmployees),
   },
   summary: {
-    currentGrossCents: 49_700_000,
-    currentTaxAndDeductionsCents: 5_850_000,
-    currentNetCents: 43_850_000,
-    debitTotalCents: 49_700_000,
-    creditTotalCents: 49_700_000,
-    ledgerBalanced: true,
+    currentGrossCents: totalGrossCents,
+    currentTaxAndDeductionsCents: totalTaxCents,
+    currentNetCents: totalNetCents,
+    debitTotalCents: totalGrossCents,
+    creditTotalCents: totalTaxCents + totalNetCents,
+    ledgerBalanced: totalGrossCents === totalTaxCents + totalNetCents,
     totalEmployees: employees.length,
     directEmployeesCount: phoenixOnlyEmployees.length,
     assignedEmployeesCount: payrollOnlyEmployees.length,
@@ -540,12 +573,14 @@ export const DUMMY_ADMIN_DASHBOARD: AdminDashboardSnapshot = {
     pendingLeavesCount: leaveRequests.filter((l) => l.status === "pending").length,
     pendingApprovalsCount: leaveRequests.filter((l) => l.status === "pending").length,
     openPositionsCount: requisitions.reduce((sum, r) => sum + r.openings, 0),
-    activeClientsCount: clients.filter((c) => c.status !== "paused").length,
+    activeClientsCount: clients.filter(
+      (c) => c.status !== "paused" && c.status !== "deactive"
+    ).length,
     monthlyClientRetainerCents: clients
-      .filter((c) => c.status !== "paused")
+      .filter((c) => c.status !== "paused" && c.status !== "deactive")
       .reduce((sum, c) => sum + c.monthlyRetainerCents, 0),
     managedEmployeesCount: clients
-      .filter((c) => c.status !== "paused")
+      .filter((c) => c.status !== "paused" && c.status !== "deactive")
       .reduce((sum, c) => sum + c.employeeCount, 0),
   },
 };

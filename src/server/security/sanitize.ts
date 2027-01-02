@@ -1,4 +1,4 @@
-const ALLOWED_REDIRECT_PREFIXES = ["/admin", "/user", "/login", "/"] as const;
+const ALLOWED_REDIRECT_PREFIXES = ["/admin", "/hr", "/user", "/login", "/"] as const;
 
 /**
  * Strip ASCII control characters, null bytes, and angle-bracket HTML tags

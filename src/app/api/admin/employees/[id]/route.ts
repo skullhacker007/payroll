@@ -4,8 +4,8 @@ import { getDb, schema } from "@/db";
 import { updateEmployeeSchema, uuidParamSchema } from "@/lib/validators/admin";
 import {
   handleDbError,
-  requireAdminMutation,
-  requireAdminRead,
+  requireHrOrAdminRead,
+  requireHrPermissionMutation,
 } from "@/server/security/admin-api";
 import {
   getPrimaryOrganizationId,
@@ -15,7 +15,7 @@ import {
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, context: RouteContext) {
-  const auth = await requireAdminRead(request);
+  const auth = await requireHrOrAdminRead(request);
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
@@ -66,7 +66,13 @@ export async function GET(request: Request, context: RouteContext) {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const auth = await requireAdminMutation(request, "admin-employees-patch", 40);
+  const auth = await requireHrPermissionMutation(
+    request,
+    "employees",
+    "edit",
+    "admin-employees-patch",
+    40
+  );
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
@@ -155,7 +161,13 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(request: Request, context: RouteContext) {
-  const auth = await requireAdminMutation(request, "admin-employees-delete", 20);
+  const auth = await requireHrPermissionMutation(
+    request,
+    "employees",
+    "delete",
+    "admin-employees-delete",
+    20
+  );
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;

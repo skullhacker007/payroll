@@ -77,7 +77,7 @@ function getSigningSecret(tokenType: JwtTokenType): string {
   // Fail closed in production so weak dev secrets are never used accidentally.
   if (process.env.NODE_ENV === "production") {
     const fallback = process.env.AUTH_SECRET;
-    if (fallback && fallback.length >= 16) return fallback;
+    if (fallback && fallback.length >= 32) return fallback;
     throw new Error(
       `Missing required ${tokenType === "refresh" ? "JWT_REFRESH_SECRET" : "JWT_SECRET"} in production`
     );
@@ -195,7 +195,9 @@ export function verifyJwt(
       !claims.email ||
       !claims.name ||
       !claims.jti ||
-      (claims.role !== "admin" && claims.role !== "user") ||
+      (claims.role !== "admin" &&
+        claims.role !== "hr" &&
+        claims.role !== "user") ||
       claims.typ !== expectedType ||
       claims.iss !== JWT_ISSUER ||
       claims.aud !== JWT_AUDIENCE ||

@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
-import { registerSchema } from "@/lib/validators/auth";
+import {
+  getRoleHomePath,
+  isPrivilegedRole,
+  registerSchema,
+} from "@/lib/validators/auth";
 import { consumeEmailVerificationToken } from "@/server/auth/email-otp";
 import {
   ACCESS_COOKIE_NAME,
@@ -54,7 +58,7 @@ export async function POST(request: Request) {
     );
   }
 
-  if (parsed.data.role === "admin") {
+  if (isPrivilegedRole(parsed.data.role)) {
     return NextResponse.json(
       { error: "Self-registration is not allowed for this role" },
       { status: 403, headers: { "Cache-Control": "no-store" } }
@@ -88,7 +92,7 @@ export async function POST(request: Request) {
     department: result.user.department,
   });
 
-  const redirectTo = result.user.role === "admin" ? "/admin" : "/user";
+  const redirectTo = getRoleHomePath(result.user.role);
   const response = NextResponse.json(
     {
       user: result.user,

@@ -90,10 +90,10 @@ export function revokeSessionToken(token: string | undefined | null, typ: "acces
  * Reads & strictly verifies the current user's Access JWT from HttpOnly cookie.
  */
 export async function getSession(): Promise<SessionPayload | null> {
+  await io();
   const store = await cookies();
   const token = store.get(ACCESS_COOKIE_NAME)?.value;
   if (!token) return null;
-  await io();
   const claims = verifyJwt(token, "access");
   return claims ? claimsToSession(claims) : null;
 }

@@ -423,7 +423,9 @@ async function fetchAdminDashboardSnapshot(): Promise<AdminDashboardSnapshot> {
     .filter((r) => r.status !== "filled")
     .reduce((sum, r) => sum + r.openings, 0);
 
-  const activeClients = clients.filter((c) => c.status !== "paused");
+  const activeClients = clients.filter(
+    (c) => c.status !== "paused" && c.status !== "deactive"
+  );
   const monthlyClientRetainerCents = activeClients.reduce(
     (sum, c) => sum + c.monthlyRetainerCents,
     0

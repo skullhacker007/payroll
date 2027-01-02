@@ -10,6 +10,7 @@ import {
   Building2,
   Landmark,
   LayoutDashboard,
+  ShieldCheck,
   Users,
   Wallet,
 } from "lucide-react";
@@ -56,15 +57,15 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   {
     id: "assets",
     href: "/admin?tab=assets",
-    label: "Assets",
+    label: "Assets & Maintenance",
     mobileLabel: "Assets",
     icon: Boxes,
   },
   {
     id: "employees",
     href: "/admin?tab=employees",
-    label: "Employees & Contacts",
-    mobileLabel: "Contacts",
+    label: "Employees List",
+    mobileLabel: "Employees",
     icon: Users,
   },
   {
@@ -80,6 +81,13 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     label: "Clients",
     mobileLabel: "Clients",
     icon: Building2,
+  },
+  {
+    id: "hr_access",
+    href: "/admin?tab=hr_access",
+    label: "HR Portal",
+    mobileLabel: "HR Portal",
+    icon: ShieldCheck,
   },
 ];
 

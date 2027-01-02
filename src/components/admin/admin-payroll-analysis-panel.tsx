@@ -39,22 +39,26 @@ export function AdminPayrollAnalysisPanel({
   onDataChange,
 }: AdminPayrollAnalysisPanelProps) {
   const [query, setQuery] = useState("");
+  const [scopeFilter, setScopeFilter] = useState<"phoenix" | "payroll" | "all">(
+    "payroll"
+  );
   const [clientFilter, setClientFilter] = useState("all");
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 7;
+
+  const handleScopeChange = (next: "phoenix" | "payroll" | "all") => {
+    setScopeFilter(next);
+    setClientFilter("all");
+    setPage(1);
+  };
 
   const filteredPayrollContacts = useMemo(() => {
     const q = query.trim().toLowerCase();
     return employees
       .filter((emp) => {
-        if (clientFilter === "phoenix" && emp.clientId) return false;
-        if (clientFilter === "payroll" && !emp.clientId) return false;
-        if (
-          clientFilter !== "all" &&
-          clientFilter !== "phoenix" &&
-          clientFilter !== "payroll" &&
-          emp.clientId !== clientFilter
-        ) {
+        if (scopeFilter === "phoenix" && emp.clientId) return false;
+        if (scopeFilter === "payroll" && !emp.clientId) return false;
+        if (clientFilter !== "all" && emp.clientId !== clientFilter) {
           return false;
         }
         if (!q) return true;
@@ -72,7 +76,7 @@ export function AdminPayrollAnalysisPanel({
         if (aIsPhoenix !== bIsPhoenix) return aIsPhoenix - bIsPhoenix;
         return a.name.localeCompare(b.name);
       });
-  }, [employees, query, clientFilter]);
+  }, [employees, query, scopeFilter, clientFilter]);
 
   const totalPages = Math.max(
     1,
@@ -91,30 +95,53 @@ export function AdminPayrollAnalysisPanel({
       sub: "From payroll clients",
     },
     {
-      label: "Total Paid",
-      value: formatCurrency(s.payrollPaidCents),
-      sub: "Paid to candidates",
-    },
-    {
       label: "Pending from Payroll",
       value: formatCurrency(s.payrollPendingFromClientCents),
       sub: "Receivable balance",
     },
     {
-      label: "Pending to Candidate",
-      value: formatCurrency(s.payrollPendingToCandidateCents),
-      sub: "Payable balance",
-    },
-    {
       label: "Total Revenue",
       value: formatCurrency(s.payrollRevenueCents),
-      sub: `Margin ${formatCurrency(s.payrollNetMarginCents)}`,
+      sub: "Received + pending",
     },
   ];
 
+  const scopeLabels: Record<"phoenix" | "payroll" | "all", string> = {
+    phoenix: "Phoenix",
+    payroll: "Payroll",
+    all: "All",
+  };
+
   return (
     <div className="space-y-6">
-      <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs font-medium text-slate-600">
+          Client receipts only — candidate payouts live in Employees List.
+        </p>
+        <div
+          className="flex gap-1 rounded-xl bg-slate-100 p-1"
+          role="group"
+          aria-label="Filter payroll analysis by scope"
+        >
+          {(["phoenix", "payroll", "all"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-pressed={scopeFilter === item}
+              onClick={() => handleScopeChange(item)}
+              className={`min-h-11 rounded-lg px-3.5 text-xs font-medium transition-colors sm:min-h-8 ${
+                scopeFilter === item
+                  ? "bg-white text-[#0A2540] shadow-xs"
+                  : "text-slate-600 hover:text-[#0A2540]"
+              }`}
+            >
+              {scopeLabels[item]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <section className="grid gap-3.5 sm:grid-cols-3">
         {kpis.map((item) => (
           <Card key={item.label} className="rounded-2xl border-slate-200/90">
             <CardContent className="p-4">
@@ -173,12 +200,15 @@ export function AdminPayrollAnalysisPanel({
         all={salaryRanges.all}
         payroll={salaryRanges.payroll}
         phoenix={salaryRanges.phoenix}
-        defaultScope="payroll"
+        scope={scopeFilter}
+        hideScopeToggle
         title="Salary Ranges (0–25K, 25K–50K, 50K–1L, 1L–1.5L, >1.5L)"
       />
 
       <AdminFinanceLedger
         scope="payroll"
+        scopeFilter={scopeFilter}
+        hidePayrollPayouts
         title="Payroll Cashflow Entries"
         entries={financeEntries}
         clients={clients}
@@ -208,23 +238,26 @@ export function AdminPayrollAnalysisPanel({
                 className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-base text-[#0A2540] placeholder:text-slate-400 focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:w-56 sm:rounded-lg sm:text-sm"
               />
             </div>
-            <select
-              aria-label="Filter by Dot Phoenix or client"
-              value={clientFilter}
-              onChange={(e) => {
-                setClientFilter(e.target.value);
-                setPage(1);
-              }}
-              className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:rounded-lg sm:text-sm"
-            >
-              <option value="all">All ({employees.length})</option>
-              <option value="phoenix">{DIRECT_EMPLOYER_NAME}</option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+            {scopeFilter !== "phoenix" && (
+              <select
+                aria-label="Filter by client"
+                value={clientFilter}
+                onChange={(e) => {
+                  setClientFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:rounded-lg sm:text-sm"
+              >
+                <option value="all">
+                  All {scopeFilter === "payroll" ? "Clients" : "Groups"}
                 </option>
-              ))}
-            </select>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </CardHeader>
 
@@ -285,7 +318,9 @@ export function AdminPayrollAnalysisPanel({
                             ? "success"
                             : emp.status === "paused"
                               ? "warning"
-                              : "danger"
+                              : emp.status === "deactive"
+                                ? "neutral"
+                                : "danger"
                         }
                       >
                         {formatStatusLabel(emp.status)}

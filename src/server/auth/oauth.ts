@@ -33,11 +33,14 @@ export function generateOAuthState(): string {
 }
 
 function getOAuthCookieSecret(): string {
-  return (
-    process.env.AUTH_SECRET ??
-    process.env.JWT_SECRET ??
-    "dev-only-agentpayroll-oauth-state-secret-key"
-  );
+  const configured = process.env.AUTH_SECRET ?? process.env.JWT_SECRET;
+  if (configured && configured.length >= 32) return configured;
+
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Missing required AUTH_SECRET or JWT_SECRET in production");
+  }
+
+  return "dev-only-agentpayroll-oauth-state-secret-key";
 }
 
 export function encodeSignedOAuthState(payload: OAuthStatePayload): string {

@@ -4,7 +4,7 @@ import { getDb, schema } from "@/db";
 import { updateAssetSchema, uuidParamSchema } from "@/lib/validators/admin";
 import {
   handleDbError,
-  requireAdminMutation,
+  requireHrPermissionMutation,
 } from "@/server/security/admin-api";
 import {
   getPrimaryOrganizationId,
@@ -14,7 +14,13 @@ import {
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const auth = await requireAdminMutation(request, "admin-assets-patch", 40);
+  const auth = await requireHrPermissionMutation(
+    request,
+    "assets",
+    "edit",
+    "admin-assets-patch",
+    40
+  );
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
@@ -86,7 +92,13 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(request: Request, context: RouteContext) {
-  const auth = await requireAdminMutation(request, "admin-assets-delete", 20);
+  const auth = await requireHrPermissionMutation(
+    request,
+    "assets",
+    "delete",
+    "admin-assets-delete",
+    20
+  );
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;

@@ -16,6 +16,7 @@ export const workerStatusEnum = pgEnum("worker_status", [
   "active",
   "paused",
   "needs_review",
+  "deactive",
 ]);
 export const autonomyLevelEnum = pgEnum("autonomy_level", [
   "supervised",

@@ -12,6 +12,9 @@ interface SalaryRangeChartProps {
   payroll: SalaryRangeBucket[];
   phoenix: SalaryRangeBucket[];
   defaultScope?: "all" | "payroll" | "phoenix";
+  scope?: "all" | "payroll" | "phoenix";
+  onScopeChange?: (scope: "all" | "payroll" | "phoenix") => void;
+  hideScopeToggle?: boolean;
   title?: string;
 }
 
@@ -20,9 +23,14 @@ export function SalaryRangeChart({
   payroll,
   phoenix,
   defaultScope = "all",
+  scope: controlledScope,
+  onScopeChange,
+  hideScopeToggle = false,
   title = "Salary Range Breakdown",
 }: SalaryRangeChartProps) {
-  const [scope, setScope] = useState<"all" | "payroll" | "phoenix">(defaultScope);
+  const [internalScope, setInternalScope] = useState<"all" | "payroll" | "phoenix">(defaultScope);
+  const scope = controlledScope ?? internalScope;
+  const setScope = onScopeChange ?? setInternalScope;
 
   const buckets =
     scope === "payroll" ? payroll : scope === "phoenix" ? phoenix : all;
@@ -42,28 +50,30 @@ export function SalaryRangeChart({
           <Badge variant="neutral">{totalEmployees} staff</Badge>
         </div>
 
-        <div className="flex gap-1 self-start rounded-xl bg-slate-100 p-1 sm:self-auto">
-          {(
-            [
-              { id: "phoenix", label: "Phoenix" },
-              { id: "payroll", label: "Payroll" },
-              { id: "all", label: "All" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setScope(item.id)}
-              className={`min-h-9 rounded-lg px-3 text-xs font-medium transition-colors sm:min-h-7 ${
-                scope === item.id
-                  ? "bg-white text-[#0A2540] shadow-xs"
-                  : "text-slate-600 hover:text-[#0A2540]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        {!hideScopeToggle && (
+          <div className="flex gap-1 self-start rounded-xl bg-slate-100 p-1 sm:self-auto">
+            {(
+              [
+                { id: "phoenix", label: "Phoenix" },
+                { id: "payroll", label: "Payroll" },
+                { id: "all", label: "All" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setScope(item.id)}
+                className={`min-h-9 rounded-lg px-3 text-xs font-medium transition-colors sm:min-h-7 ${
+                  scope === item.id
+                    ? "bg-white text-[#0A2540] shadow-xs"
+                    : "text-slate-600 hover:text-[#0A2540]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </CardHeader>
 
       <CardContent className="space-y-3.5">

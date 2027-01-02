@@ -1,4 +1,5 @@
-import { type UserRole } from "@/lib/validators/auth";
+import { randomBytes } from "node:crypto";
+import { isPrivilegedRole, type UserRole } from "@/lib/validators/auth";
 import { hashPassword, verifyPassword } from "./password";
 
 export interface StoredUser {
@@ -17,7 +18,7 @@ export type PublicUser = Omit<StoredUser, "passwordHash">;
 
 // Persist in globalThis so newly registered accounts survive dev hot reloads
 // until a live PostgreSQL database is connected.
-const SEED_VERSION = 2;
+const SEED_VERSION = 3;
 const globalForUsers = globalThis as unknown as {
   __agentPayrollUsers?: StoredUser[];
   __agentPayrollUsersVersion?: number;
@@ -32,6 +33,7 @@ function createInitialUsers(): StoredUser[] {
 
   const users: StoredUser[] = [];
   const adminPassword = process.env.DEV_SEED_ADMIN_PASSWORD;
+  const hrPassword = process.env.DEV_SEED_HR_PASSWORD;
   const employeePassword = process.env.DEV_SEED_EMPLOYEE_PASSWORD;
 
   if (adminPassword) {
@@ -44,6 +46,19 @@ function createInitialUsers(): StoredUser[] {
       title: "Founder & Approval Authority",
       passwordHash: hashPassword(adminPassword),
       createdAt: "2026-12-01T09:00:00Z",
+    });
+  }
+
+  if (hrPassword) {
+    users.push({
+      id: "usr-hr-01",
+      name: "Kavya Reddy",
+      email: "hr@agentpayroll.com",
+      role: "hr",
+      department: "Human Resources",
+      title: "HR & People Operations Lead",
+      passwordHash: hashPassword(hrPassword),
+      createdAt: "2026-12-03T09:30:00Z",
     });
   }
 
@@ -90,6 +105,13 @@ export function findUserById(id: string): PublicUser | undefined {
   return user ? toPublicUser(user) : undefined;
 }
 
+export function listUsersByRole(role: UserRole): PublicUser[] {
+  return getUsers()
+    .filter((u) => u.role === role)
+    .map(toPublicUser)
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 export function authenticateUser(
   email: string,
   password: string,
@@ -120,7 +142,7 @@ export function registerUser(input: {
   department?: string;
   role: UserRole;
 }): { ok: true; user: PublicUser } | { ok: false; error: string; status: number } {
-  if (input.role === "admin") {
+  if (isPrivilegedRole(input.role)) {
     return {
       ok: false,
       error: "Self-registration is not allowed for this role",
@@ -177,10 +199,10 @@ export function upsertOAuthUser(input: {
   }
 
   // OAuth self-signup is strictly limited to standard employee ("user") role.
-  if (input.requestedRole === "admin") {
+  if (isPrivilegedRole(input.requestedRole)) {
     return {
       ok: false,
-      error: "Admin accounts cannot be provisioned via OAuth self-signup.",
+      error: "Privileged accounts cannot be provisioned via OAuth self-signup.",
       status: 403,
     };
   }
@@ -194,7 +216,7 @@ export function upsertOAuthUser(input: {
     department: "General",
     title: "Employee",
     // Random unusable password hash so password login cannot guess it
-    passwordHash: hashPassword(`${Date.now()}-${Math.random()}-${normalized}`),
+    passwordHash: hashPassword(randomBytes(32).toString("hex")),
     createdAt: new Date().toISOString(),
   };
 

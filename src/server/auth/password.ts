@@ -17,9 +17,12 @@ export function hashPassword(password: string): string {
  */
 export function verifyPassword(password: string, storedHash: string): boolean {
   const [salt, keyHex] = storedHash.split(":");
-  if (!salt || !keyHex) return false;
+  if (!salt || !keyHex || keyHex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(keyHex)) {
+    return false;
+  }
 
   const expectedKey = Buffer.from(keyHex, "hex");
+  if (expectedKey.length === 0) return false;
   const derivedKey = scryptSync(password, salt, expectedKey.length);
 
   if (expectedKey.length !== derivedKey.length) return false;

@@ -1,4 +1,10 @@
 import { NextResponse } from "next/server";
+import type { UserRole } from "@/lib/validators/auth";
+import {
+  hasHrPermission,
+  type HrPermissionAction,
+  type HrPermissionModule,
+} from "@/server/auth/hr-permissions";
 import type { SessionPayload } from "@/server/auth/session";
 import { getRequestSession } from "@/server/auth/session";
 import { isSameOriginRequest } from "@/server/security/csrf";
@@ -9,7 +15,10 @@ type GuardResult =
   | { ok: true; session: SessionPayload }
   | { ok: false; response: NextResponse };
 
-export async function requireAdminRead(request: Request): Promise<GuardResult> {
+export async function requireRolesRead(
+  request: Request,
+  allowedRoles: readonly UserRole[]
+): Promise<GuardResult> {
   const session = await getRequestSession(request);
   if (!session) {
     return {
@@ -17,7 +26,7 @@ export async function requireAdminRead(request: Request): Promise<GuardResult> {
       response: NextResponse.json({ error: "Unauthenticated" }, { status: 401 }),
     };
   }
-  if (session.role !== "admin") {
+  if (!allowedRoles.includes(session.role)) {
     return {
       ok: false,
       response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
@@ -26,8 +35,9 @@ export async function requireAdminRead(request: Request): Promise<GuardResult> {
   return { ok: true, session };
 }
 
-export async function requireAdminMutation(
+export async function requireRolesMutation(
   request: Request,
+  allowedRoles: readonly UserRole[],
   bucket: string,
   limit = 60
 ): Promise<GuardResult> {
@@ -41,7 +51,7 @@ export async function requireAdminMutation(
     };
   }
 
-  const readCheck = await requireAdminRead(request);
+  const readCheck = await requireRolesRead(request, allowedRoles);
   if (!readCheck.ok) return readCheck;
 
   const rl = checkRateLimit({
@@ -60,6 +70,65 @@ export async function requireAdminMutation(
   }
 
   return readCheck;
+}
+
+export async function requireAdminRead(request: Request): Promise<GuardResult> {
+  return requireRolesRead(request, ["admin"]);
+}
+
+export async function requireAdminMutation(
+  request: Request,
+  bucket: string,
+  limit = 60
+): Promise<GuardResult> {
+  return requireRolesMutation(request, ["admin"], bucket, limit);
+}
+
+export async function requireHrOrAdminRead(
+  request: Request
+): Promise<GuardResult> {
+  return requireRolesRead(request, ["admin", "hr"]);
+}
+
+export async function requireHrOrAdminMutation(
+  request: Request,
+  bucket: string,
+  limit = 60
+): Promise<GuardResult> {
+  return requireRolesMutation(request, ["admin", "hr"], bucket, limit);
+}
+
+export async function requireHrPermissionMutation(
+  request: Request,
+  module: HrPermissionModule,
+  action: HrPermissionAction,
+  bucket: string,
+  limit = 60
+): Promise<GuardResult> {
+  const result = await requireRolesMutation(
+    request,
+    ["admin", "hr"],
+    bucket,
+    limit
+  );
+  if (!result.ok) return result;
+
+  if (
+    result.session.role === "hr" &&
+    !hasHrPermission(result.session.email, result.session.role, module, action)
+  ) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          error: `You do not have ${action} permission for ${module}. Ask an administrator to grant access.`,
+        },
+        { status: 403 }
+      ),
+    };
+  }
+
+  return result;
 }
 
 export function handleDbError(error: unknown, fallbackMessage: string) {

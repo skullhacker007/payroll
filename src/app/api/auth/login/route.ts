@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { loginSchema } from "@/lib/validators/auth";
+import { getRoleHomePath, loginSchema } from "@/lib/validators/auth";
 import {
   isAdminAuthConfigured,
   isValidAdminAccessKey,
@@ -40,12 +40,16 @@ export async function POST(request: Request) {
   }
 
   const isAdminAttempt = parsed.data.role === "admin";
+  const isHrAttempt = parsed.data.role === "hr";
+  const isPrivilegedAttempt = isAdminAttempt || isHrAttempt;
 
-  // Stricter sliding-window rate limit for admin authentication attempts.
+  // Stricter sliding-window rate limit for privileged authentication attempts.
   const ipLimit = checkRateLimit({
-    key: isAdminAttempt ? `admin-login:ip:${ip}` : `login:${ip}`,
-    limit: isAdminAttempt ? 5 : 12,
-    windowMs: isAdminAttempt ? 15 * 60 * 1000 : 5 * 60 * 1000,
+    key: isPrivilegedAttempt
+      ? `${parsed.data.role}-login:ip:${ip}`
+      : `login:${ip}`,
+    limit: isPrivilegedAttempt ? 5 : 12,
+    windowMs: isPrivilegedAttempt ? 15 * 60 * 1000 : 5 * 60 * 1000,
   });
 
   if (!ipLimit.allowed) {
@@ -61,9 +65,9 @@ export async function POST(request: Request) {
     );
   }
 
-  if (isAdminAttempt) {
+  if (isPrivilegedAttempt) {
     const emailLimit = checkRateLimit({
-      key: `admin-login:email:${parsed.data.email}`,
+      key: `${parsed.data.role}-login:email:${parsed.data.email}`,
       limit: 5,
       windowMs: 15 * 60 * 1000,
     });
@@ -80,7 +84,9 @@ export async function POST(request: Request) {
         }
       );
     }
+  }
 
+  if (isAdminAttempt) {
     if (!isAdminAuthConfigured()) {
       return NextResponse.json(
         { error: "Authentication service unavailable" },
@@ -106,8 +112,11 @@ export async function POST(request: Request) {
 
   if (!result.ok) {
     return NextResponse.json(
-      { error: isAdminAttempt ? "Invalid credentials" : result.error },
-      { status: isAdminAttempt ? 401 : result.status, headers: { "Cache-Control": "no-store" } }
+      { error: isPrivilegedAttempt ? "Invalid credentials" : result.error },
+      {
+        status: isPrivilegedAttempt ? 401 : result.status,
+        headers: { "Cache-Control": "no-store" },
+      }
     );
   }
 
@@ -119,7 +128,7 @@ export async function POST(request: Request) {
     department: result.user.department,
   });
 
-  const redirectTo = result.user.role === "admin" ? "/admin" : "/user";
+  const redirectTo = getRoleHomePath(result.user.role);
   const response = NextResponse.json(
     {
       user: result.user,

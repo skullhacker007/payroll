@@ -1,29 +1,34 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { Armchair, Boxes, Building, Laptop, Loader2, Plus, Trash2, X } from "lucide-react";
+import { Armchair, Boxes, Building, Laptop, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { useToast } from "@/components/ui/toast";
+import { inferPaidCategory } from "@/lib/admin-constants";
 import { parseApiError } from "@/lib/api-toast";
 import { formatCurrency, formatDate, formatStatusLabel } from "@/lib/utils";
 import type {
   AssetClass,
   AssetRecord,
   AssetStatus,
+  FinanceEntryRecord,
   OwnerFinancialSummary,
 } from "@/types/domain";
+import { AdminFinanceLedger } from "./admin-finance-panel";
 
 interface AdminAssetsPanelProps {
   ownerSummary: OwnerFinancialSummary;
   assets: AssetRecord[];
+  financeEntries: FinanceEntryRecord[];
   onDataChange: () => Promise<void>;
 }
 
 export function AdminAssetsPanel({
   ownerSummary: s,
   assets,
+  financeEntries,
   onDataChange,
 }: AdminAssetsPanelProps) {
   const toast = useToast();
@@ -31,6 +36,7 @@ export function AdminAssetsPanel({
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 7;
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -55,6 +61,15 @@ export function AdminAssetsPanel({
     [assets, classFilter]
   );
 
+  const nonEmployeeEntries = useMemo(
+    () =>
+      financeEntries.filter((e) => {
+        const cat = inferPaidCategory(e);
+        return cat === "Assets" || cat === "Maintenance";
+      }),
+    [financeEntries]
+  );
+
   const totalPages = Math.max(1, Math.ceil(filteredAssets.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pagedAssets = useMemo(() => {
@@ -63,6 +78,7 @@ export function AdminAssetsPanel({
   }, [filteredAssets, safePage]);
 
   const resetForm = () => {
+    setEditingId(null);
     setName("");
     setAssetClass("computer");
     setCategory("Laptop");
@@ -76,6 +92,27 @@ export function AdminAssetsPanel({
     setShowForm(false);
   };
 
+  const openEditForm = (asset: AssetRecord) => {
+    setEditingId(asset.id);
+    setName(asset.name);
+    setAssetClass(asset.assetClass);
+    setCategory(asset.category);
+    setSerialOrTag(asset.serialOrTag ?? "");
+    setLocation(asset.location ?? "");
+    setAssignedTo(asset.assignedTo ?? "");
+    setPurchaseDate(asset.purchaseDate.slice(0, 10));
+    setPurchaseValueInr(String(asset.purchaseValueCents / 100));
+    setCurrentValueInr(
+      String(
+        (asset.currentValueCents > 0
+          ? asset.currentValueCents
+          : asset.purchaseValueCents) / 100
+      )
+    );
+    setStatus(asset.status);
+    setShowForm(true);
+  };
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const purchaseNum = Number(purchaseValueInr);
@@ -85,35 +122,42 @@ export function AdminAssetsPanel({
       return;
     }
 
+    const isEdit = Boolean(editingId);
     setSaving(true);
     try {
-      const response = await fetch("/api/admin/assets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          assetClass,
-          category: category.trim(),
-          serialOrTag: serialOrTag.trim() || null,
-          location: location.trim() || null,
-          assignedTo: assignedTo.trim() || null,
-          purchaseDate,
-          purchaseValueCents: Math.round(purchaseNum * 100),
-          currentValueCents: Math.round(Math.max(0, currentNum) * 100),
-          status,
-        }),
-      });
+      const response = await fetch(
+        editingId ? `/api/admin/assets/${editingId}` : "/api/admin/assets",
+        {
+          method: editingId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim(),
+            assetClass,
+            category: category.trim(),
+            serialOrTag: serialOrTag.trim() || null,
+            location: location.trim() || null,
+            assignedTo: assignedTo.trim() || null,
+            purchaseDate,
+            purchaseValueCents: Math.round(purchaseNum * 100),
+            currentValueCents: Math.round(Math.max(0, currentNum) * 100),
+            status,
+          }),
+        }
+      );
       const data = await response.json().catch(() => null);
       if (!response.ok) {
         toast.error(
-          "Could not save asset",
+          isEdit ? "Could not update asset" : "Could not save asset",
           parseApiError(data, "Please check asset details and try again.")
         );
         return;
       }
       resetForm();
       await onDataChange();
-      toast.success("Asset saved", "Added to PostgreSQL registry.");
+      toast.success(
+        isEdit ? "Asset updated" : "Asset saved",
+        isEdit ? "Changes saved to registry." : "Added to PostgreSQL registry."
+      );
     } catch {
       toast.error("Connection error", "Unable to reach assets API.");
     } finally {
@@ -141,29 +185,37 @@ export function AdminAssetsPanel({
     }
   }
 
+  const totalPurchaseCents = s.assetPurchaseTotalCents;
+  const totalCurrentCents = s.totalAssetsValueCents;
+  const depreciationCents = totalPurchaseCents - totalCurrentCents;
+
   const cards = [
     {
       label: "Total Asset Value",
-      value: formatCurrency(s.totalAssetsValueCents),
-      sub: `${s.totalAssetsCount} total items`,
+      value: formatCurrency(totalCurrentCents),
+      sub: `Cost ${formatCurrency(totalPurchaseCents)}${
+        depreciationCents !== 0
+          ? ` · ${depreciationCents > 0 ? "−" : "+"}${formatCurrency(Math.abs(depreciationCents))} adj.`
+          : ""
+      }`,
       icon: Boxes,
     },
     {
       label: "Computers",
       value: formatCurrency(s.computersValueCents),
-      sub: `${s.computersCount} devices`,
+      sub: `${s.computersCount} ${s.computersCount === 1 ? "device" : "devices"}`,
       icon: Laptop,
     },
     {
       label: "Movable Assets",
       value: formatCurrency(s.movableAssetsValueCents),
-      sub: `${s.movableAssetsCount} items`,
+      sub: `${s.movableAssetsCount} ${s.movableAssetsCount === 1 ? "item" : "items"}`,
       icon: Armchair,
     },
     {
       label: "Immovable Assets",
       value: formatCurrency(s.immovableAssetsValueCents),
-      sub: `${s.immovableAssetsCount} properties / deposits`,
+      sub: `${s.immovableAssetsCount} ${s.immovableAssetsCount === 1 ? "deposit" : "deposits"}`,
       icon: Building,
     },
   ];
@@ -392,7 +444,7 @@ export function AdminAssetsPanel({
                   className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0A2540] px-5 text-sm font-medium text-white hover:bg-[#133557] disabled:opacity-60 sm:min-h-10"
                 >
                   {saving && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  Save Asset
+                  {editingId ? "Update Asset" : "Save Asset"}
                 </button>
               </div>
             </form>
@@ -407,6 +459,7 @@ export function AdminAssetsPanel({
                 <th className="px-5 py-3">Type</th>
                 <th className="px-5 py-3">Assigned / Location</th>
                 <th className="px-5 py-3">Purchased</th>
+                <th className="px-5 py-3 text-right">Purchase Cost</th>
                 <th className="px-5 py-3 text-right">Current Value</th>
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3 text-right">Action</th>
@@ -416,10 +469,10 @@ export function AdminAssetsPanel({
               {filteredAssets.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={7}
+                    colSpan={8}
                     className="px-5 py-8 text-center text-sm text-slate-500"
                   >
-                    No assets recorded in this category yet.
+                    No assets recorded in this period or category.
                   </td>
                 </tr>
               ) : (
@@ -455,6 +508,9 @@ export function AdminAssetsPanel({
                     <td className="px-5 py-3.5 text-xs text-slate-600">
                       {formatDate(asset.purchaseDate)}
                     </td>
+                    <td className="px-5 py-3.5 text-right font-mono text-slate-600 tabular-nums">
+                      {formatCurrency(asset.purchaseValueCents)}
+                    </td>
                     <td className="px-5 py-3.5 text-right font-mono font-semibold text-[#0A2540] tabular-nums">
                       {formatCurrency(
                         asset.currentValueCents > 0
@@ -476,19 +532,29 @@ export function AdminAssetsPanel({
                       </Badge>
                     </td>
                     <td className="px-5 py-3.5 text-right">
-                      <button
-                        type="button"
-                        disabled={deletingId === asset.id}
-                        onClick={() => handleDelete(asset.id, asset.name)}
-                        aria-label={`Delete ${asset.name}`}
-                        className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60"
-                      >
-                        {deletingId === asset.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Trash2 className="h-4 w-4" aria-hidden="true" />
-                        )}
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditForm(asset)}
+                          aria-label={`Edit ${asset.name}`}
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-blue-50 hover:text-[#0B5FFF]"
+                        >
+                          <Pencil className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingId === asset.id}
+                          onClick={() => handleDelete(asset.id, asset.name)}
+                          aria-label={`Delete ${asset.name}`}
+                          className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60"
+                        >
+                          {deletingId === asset.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -503,6 +569,14 @@ export function AdminAssetsPanel({
           onPageChange={setPage}
         />
       </Card>
+
+      <AdminFinanceLedger
+        scope="company"
+        title="Assets & Maintenance Expenses"
+        entries={nonEmployeeEntries}
+        allowedTypes={["paid", "pending_payable"]}
+        onDataChange={onDataChange}
+      />
     </div>
   );
 }

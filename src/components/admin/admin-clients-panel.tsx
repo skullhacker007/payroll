@@ -94,7 +94,9 @@ export function AdminClientsPanel({
     });
   }, [clients, query, statusFilter]);
 
-  const activeOrOnboarding = clients.filter((c) => c.status !== "paused");
+  const activeOrOnboarding = clients.filter(
+    (c) => c.status !== "paused" && c.status !== "deactive"
+  );
   const totalRetainerCents = activeOrOnboarding.reduce(
     (sum, c) => sum + c.monthlyRetainerCents,
     0
@@ -372,6 +374,7 @@ export function AdminClientsPanel({
                   <option value="active">Active</option>
                   <option value="onboarding">Onboarding</option>
                   <option value="paused">Paused</option>
+                  <option value="deactive">Deactive</option>
                 </select>
               </div>
               <div className="flex justify-end sm:col-span-2 lg:col-span-4">
@@ -472,7 +475,7 @@ export function AdminClientsPanel({
               />
             </div>
             <div className="flex gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
-              {(["all", "active", "onboarding", "paused"] as const).map(
+              {(["all", "active", "onboarding", "paused", "deactive"] as const).map(
                 (st) => (
                   <button
                     key={st}
@@ -573,7 +576,9 @@ export function AdminClientsPanel({
                               ? "info"
                               : client.status === "onboarding"
                                 ? "warning"
-                                : "neutral"
+                                : client.status === "deactive"
+                                  ? "danger"
+                                  : "neutral"
                           }
                         >
                           {formatStatusLabel(client.status)}

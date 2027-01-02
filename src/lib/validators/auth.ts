@@ -6,8 +6,18 @@ import {
 } from "@/lib/password-policy";
 import { sanitizePlainText } from "@/server/security/sanitize";
 
-export const userRoleSchema = z.enum(["admin", "user"]);
+export const userRoleSchema = z.enum(["admin", "hr", "user"]);
 export type UserRole = z.infer<typeof userRoleSchema>;
+
+export function getRoleHomePath(role: UserRole): "/admin" | "/hr" | "/user" {
+  if (role === "admin") return "/admin";
+  if (role === "hr") return "/hr";
+  return "/user";
+}
+
+export function isPrivilegedRole(role: UserRole): boolean {
+  return role === "admin" || role === "hr";
+}
 
 export const COMPANY_OPTIONS = [
   "Dot Phoenix Solutions",

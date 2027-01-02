@@ -26,7 +26,9 @@ export const createEmployeeSchema = z
     department: cleanText(2, 60),
     clientId: z.string().uuid().nullable().optional(),
     compensationCents: z.number().int().min(0).max(500_000_000),
-    status: z.enum(["active", "paused", "needs_review"]).default("active"),
+    status: z
+      .enum(["active", "paused", "needs_review", "deactive"])
+      .default("active"),
   })
   .strict();
 
@@ -54,7 +56,9 @@ export const createClientSchema = z
     monthlyRetainerCents: z.number().int().min(0).max(500_000_000),
     nextCycleDate: z.string().datetime({ offset: true }).or(z.string().date()),
     slaHealth: z.enum(["healthy", "watch", "at_risk"]).default("healthy"),
-    status: z.enum(["active", "onboarding", "paused"]).default("active"),
+    status: z
+      .enum(["active", "onboarding", "paused", "deactive"])
+      .default("active"),
   })
   .strict();
 

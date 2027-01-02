@@ -4,8 +4,8 @@ import { getDb, schema } from "@/db";
 import { createEmployeeSchema } from "@/lib/validators/admin";
 import {
   handleDbError,
-  requireAdminMutation,
-  requireAdminRead,
+  requireHrOrAdminRead,
+  requireHrPermissionMutation,
 } from "@/server/security/admin-api";
 import {
   getPrimaryOrganizationId,
@@ -13,7 +13,7 @@ import {
 } from "@/server/services/admin-dashboard";
 
 export async function GET(request: Request) {
-  const auth = await requireAdminRead(request);
+  const auth = await requireHrOrAdminRead(request);
   if (!auth.ok) return auth.response;
 
   try {
@@ -54,7 +54,13 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAdminMutation(request, "admin-employees-post", 30);
+  const auth = await requireHrPermissionMutation(
+    request,
+    "employees",
+    "write",
+    "admin-employees-post",
+    30
+  );
   if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => null);

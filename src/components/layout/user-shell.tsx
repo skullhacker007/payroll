@@ -18,16 +18,18 @@ export function UserShell({ children, user, nextPayDate }: UserShellProps) {
 
   return (
     <div className="flex min-h-dvh bg-slate-50 text-[#0A2540]">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:hidden">
-        <div className="flex h-16 items-center gap-3 border-b border-slate-200 px-5">
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-slate-200 bg-white md:flex print:hidden">
+        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-slate-200 px-5">
           <Link href="/" className="min-w-0">
             <VetanamLogo subtitle="Employee Portal" size="sm" />
           </Link>
         </div>
 
-        <UserNav />
+        <div className="flex-1 overflow-y-auto">
+          <UserNav />
+        </div>
 
-        <div className="mt-auto border-t border-slate-200 p-4">
+        <div className="shrink-0 border-t border-slate-200 p-4">
           <div className="rounded-xl bg-blue-50/80 p-3.5">
             <p className="text-xs font-semibold text-[#0A2540]">
               {nextPayDate ? "Direct Deposit Active" : "Onboarding In Progress"}

@@ -13,12 +13,30 @@ import {
   uuidParamSchema,
 } from "../src/lib/validators/admin";
 import {
+  EMPLOYEE_DEPARTMENT_OPTIONS,
+  EMPLOYEE_ROLE_OPTIONS,
+  MONEY_SOURCES,
+  RECEIVED_TYPES,
   RECRUITMENT_STAGES,
+  ROLE_TO_DEPARTMENT,
+  buildPaidRows,
+  buildReceivedRows,
+  computeCapitalRollover,
   computeOwnerFinancialSummary,
   computeSalaryRangeBuckets,
   estimateMonthlyPayrollLine,
+  formatDateFilterLabel,
+  getDateFilterPreset,
+  getDepartmentForRole,
   getNextRecruitmentStage,
+  getNormalizedCustomRange,
+  inferMoneySource,
+  inferReceivedType,
+  matchesDateFilter,
 } from "../src/lib/admin-constants";
+import { DUMMY_ADMIN_DASHBOARD } from "../src/lib/dumydata";
+import { EMPLOYEE_PROFILE } from "../src/server/services/employee-lifecycle";
+import { FEATURED_EMPLOYEE } from "../src/server/services/mock-data";
 import { buildDepartmentSummaries } from "../src/server/services/admin-dashboard";
 import type { WorkerSummary } from "../src/types/domain";
 
@@ -106,6 +124,264 @@ describe("admin-dashboard helpers", () => {
     assert.equal(zero.grossCents, 0);
     assert.equal(zero.netCents, 0);
   });
+
+  it("defines received types and money sources and infers classifications accurately", () => {
+    assert.deepEqual(RECEIVED_TYPES, [
+      "Website",
+      "Android",
+      "iOS",
+      "Digital Marketing",
+      "Payroll",
+      "Certification",
+    ]);
+    assert.deepEqual(MONEY_SOURCES, ["Phoenix", "Payrolls"]);
+
+    assert.equal(
+      inferReceivedType({ scope: "payroll", partyName: "Client A", description: null, clientId: null }),
+      "Payroll"
+    );
+    assert.equal(
+      inferReceivedType({ scope: "company", partyName: "Acme", description: "iOS app build", clientId: null }),
+      "iOS"
+    );
+    assert.equal(
+      inferReceivedType({ scope: "company", partyName: "Beta", description: "Android Play Store", clientId: null }),
+      "Android"
+    );
+    assert.equal(
+      inferReceivedType({ scope: "company", partyName: "Gamma", description: "Digital marketing SEO", clientId: null }),
+      "Digital Marketing"
+    );
+    assert.equal(
+      inferReceivedType({ scope: "company", partyName: "Delta", description: "AWS Certification", clientId: null }),
+      "Certification"
+    );
+    assert.equal(
+      inferReceivedType({ scope: "company", partyName: "Epsilon", description: "Portal redesign", clientId: null }),
+      "Website"
+    );
+
+    assert.equal(inferMoneySource("payroll", "Payrolls"), "Payrolls");
+    assert.equal(inferMoneySource("company", "Payroll"), "Payrolls");
+    assert.equal(inferMoneySource("company", "Assets"), "Phoenix");
+    assert.equal(inferMoneySource("company", "Salaries"), "Phoenix");
+    assert.equal(inferMoneySource("company", "Maintenance"), "Phoenix");
+
+    // "Advisory" must not trigger the "ad" Digital Marketing keyword
+    assert.equal(
+      inferReceivedType({
+        scope: "company",
+        partyName: "Advisory Invoice #104",
+        description: "Due within 15 days",
+        clientId: null,
+      }),
+      "Website"
+    );
+  });
+
+  it("reconciles centralized dummy bank ledger across Dot Phoenix and Payroll Operations with no duplicates", () => {
+    const { financeEntries, ownerSummary: s } = DUMMY_ADMIN_DASHBOARD;
+    const received = buildReceivedRows(financeEntries);
+    const paid = buildPaidRows(financeEntries);
+
+    const aaRows = received.rows.filter((r) => r.name === "AA Infotech");
+    assert.equal(aaRows.length, 1);
+    assert.equal(aaRows[0].receivedCents, 15_000_000);
+    assert.equal(aaRows[0].pendingCents, 9_000_000);
+
+    assert.equal(
+      received.totalReceivedCents,
+      s.companyReceivedCents + s.payrollReceivedCents
+    );
+    assert.equal(
+      received.totalPendingCents,
+      s.companyPendingReceivableCents + s.payrollPendingFromClientCents
+    );
+    assert.equal(
+      paid.totalPaidCents,
+      s.companyPaidCents + s.payrollPaidCents
+    );
+    assert.equal(
+      paid.totalPendingCents,
+      s.companyHoldPayableCents + s.payrollPendingToCandidateCents
+    );
+
+    const phoenixBalance =
+      s.capitalInvestmentCents + s.companyReceivedCents - s.companyPaidCents;
+    const payrollBalance = s.payrollReceivedCents - s.payrollPaidCents;
+    assert.equal(phoenixBalance, 5_000_000);
+    assert.equal(payrollBalance, 8_500_000);
+    assert.equal(s.payrollPaidCents, 26_500_000);
+    assert.equal(s.payrollPendingToCandidateCents, 0);
+    assert.equal(phoenixBalance + payrollBalance, s.currentAccountBalanceCents);
+    assert.equal(s.currentAccountBalanceCents, 13_500_000);
+
+    // Assets Registry purchase cost must match Outflow -> Assets ledger category
+    const assetsOutflow = paid.rows.find((r) => r.category === "Assets")?.paidCents ?? 0;
+    const assetsPurchaseSum = DUMMY_ADMIN_DASHBOARD.assets.reduce(
+      (sum, a) => sum + a.purchaseValueCents,
+      0
+    );
+    assert.equal(assetsPurchaseSum, assetsOutflow);
+    assert.equal(s.assetPurchaseTotalCents, assetsOutflow);
+    assert.equal(s.totalInvestmentCents, assetsOutflow);
+    assert.equal(s.totalAssetsValueCents, assetsOutflow);
+    assert.equal(
+      s.totalAssetsValueCents,
+      s.computersValueCents + s.movableAssetsValueCents + s.immovableAssetsValueCents
+    );
+    // Capital investments table total matches Overview Capital Amount
+    const investmentsSum = DUMMY_ADMIN_DASHBOARD.investments.reduce(
+      (sum, inv) => sum + inv.amountCents,
+      0
+    );
+    assert.equal(investmentsSum, s.capitalInvestmentCents);
+
+    // Demo user portal employee (Priya Nair) is synced into admin snapshot
+    const priyaInAdmin = DUMMY_ADMIN_DASHBOARD.employees.find(
+      (e) => e.id === FEATURED_EMPLOYEE.id
+    );
+    assert.ok(priyaInAdmin);
+    assert.equal(priyaInAdmin.name, FEATURED_EMPLOYEE.name);
+    assert.equal(priyaInAdmin.email, EMPLOYEE_PROFILE.email);
+    assert.equal(priyaInAdmin.role, FEATURED_EMPLOYEE.role);
+    assert.equal(priyaInAdmin.department, FEATURED_EMPLOYEE.department);
+    assert.equal(priyaInAdmin.compensationCents, FEATURED_EMPLOYEE.compensationCents);
+    assert.equal(DUMMY_ADMIN_DASHBOARD.summary.ledgerBalanced, true);
+    assert.equal(
+      DUMMY_ADMIN_DASHBOARD.summary.debitTotalCents,
+      DUMMY_ADMIN_DASHBOARD.summary.creditTotalCents
+    );
+    assert.equal(
+      DUMMY_ADMIN_DASHBOARD.employees.reduce((sum, e) => sum + e.compensationCents, 0),
+      DUMMY_ADMIN_DASHBOARD.payrollRuns[0].grossTotalCents
+    );
+  });
+
+  it("filters records accurately by month, year, Indian FY, and custom date range", () => {
+    const base = { mode: "all" as const, month: "2027-01", year: "2027", fy: "2026-27", from: "", to: "" };
+    assert.equal(matchesDateFilter("2027-01-05T00:00:00.000Z", base), true);
+    assert.equal(matchesDateFilter("2027-01-05T00:00:00.000Z", { ...base, mode: "month" }), true);
+    assert.equal(matchesDateFilter("2027-02-05T00:00:00.000Z", { ...base, mode: "month" }), false);
+    assert.equal(matchesDateFilter("2027-11-01T00:00:00.000Z", { ...base, mode: "year" }), true);
+    assert.equal(matchesDateFilter("2026-12-31T00:00:00.000Z", { ...base, mode: "year" }), false);
+    assert.equal(matchesDateFilter("2026-04-01T00:00:00.000Z", { ...base, mode: "fy" }), true);
+    assert.equal(matchesDateFilter("2027-03-31T00:00:00.000Z", { ...base, mode: "fy" }), true);
+    assert.equal(matchesDateFilter("2027-04-01T00:00:00.000Z", { ...base, mode: "fy" }), false);
+    assert.equal(
+      matchesDateFilter("2027-01-05T00:00:00.000Z", { ...base, mode: "custom", from: "2027-01-03", to: "2027-01-06" }),
+      true
+    );
+    assert.equal(
+      matchesDateFilter("2027-01-07T00:00:00.000Z", { ...base, mode: "custom", from: "2027-01-03", to: "2027-01-06" }),
+      false
+    );
+    assert.equal(matchesDateFilter("invalid-date", { ...base, mode: "month" }), false);
+    // Reversed custom ranges should still match entries inside the normalized bounds
+    assert.equal(
+      matchesDateFilter("2027-01-05T00:00:00.000Z", {
+        ...base,
+        mode: "custom",
+        from: "2027-01-10",
+        to: "2027-01-01",
+      }),
+      true
+    );
+    assert.deepEqual(getNormalizedCustomRange("2027-01-10", "2027-01-01"), {
+      from: "2027-01-01",
+      to: "2027-01-10",
+    });
+  });
+
+  it("computes presets, labels, and distinct filtered dummy totals accurately", () => {
+    const now = new Date("2027-01-02T00:00:00.000Z");
+    assert.equal(getDateFilterPreset("all", now).mode, "all");
+    assert.deepEqual(
+      {
+        mode: getDateFilterPreset("this_month", now).mode,
+        month: getDateFilterPreset("this_month", now).month,
+      },
+      { mode: "month", month: "2027-01" }
+    );
+    assert.equal(getDateFilterPreset("last_month", now).month, "2026-12");
+    assert.equal(getDateFilterPreset("this_fy", now).fy, "2026-27");
+    assert.equal(getDateFilterPreset("last_fy", now).fy, "2025-26");
+
+    assert.equal(formatDateFilterLabel(getDateFilterPreset("all", now)), "All Time");
+    assert.equal(formatDateFilterLabel(getDateFilterPreset("this_month", now)), "Jan 2027");
+    assert.equal(
+      formatDateFilterLabel(getDateFilterPreset("this_fy", now)),
+      "FY 2026-27 (Apr 2026 – Mar 2027)"
+    );
+    assert.equal(
+      formatDateFilterLabel({
+        mode: "custom",
+        month: "2027-01",
+        year: "2027",
+        fy: "2026-27",
+        from: "2027-01-05",
+        to: "2027-01-01",
+      }),
+      "1 Jan 2027 – 5 Jan 2027"
+    );
+
+    // Ensure distributed dummy data produces distinct results per period
+    const jan2027 = DUMMY_ADMIN_DASHBOARD.financeEntries.filter((e) =>
+      matchesDateFilter(e.entryDate, getDateFilterPreset("this_month", now))
+    );
+    const dec2026 = DUMMY_ADMIN_DASHBOARD.financeEntries.filter((e) =>
+      matchesDateFilter(e.entryDate, getDateFilterPreset("last_month", now))
+    );
+    const fy2025 = DUMMY_ADMIN_DASHBOARD.financeEntries.filter((e) =>
+      matchesDateFilter(e.entryDate, getDateFilterPreset("last_fy", now))
+    );
+    const fy2026 = DUMMY_ADMIN_DASHBOARD.financeEntries.filter((e) =>
+      matchesDateFilter(e.entryDate, getDateFilterPreset("this_fy", now))
+    );
+
+    assert.ok(jan2027.length > 0 && jan2027.length < DUMMY_ADMIN_DASHBOARD.financeEntries.length);
+    assert.ok(dec2026.length > 0);
+    assert.ok(fy2025.length > 0);
+    assert.equal(fy2025.length + fy2026.length, DUMMY_ADMIN_DASHBOARD.financeEntries.length);
+  });
+
+  it("computes capital rollover and final profit after allocating capital to next year", () => {
+    const res = computeCapitalRollover({
+      openingCapitalCents: 10_000_000, // ₹1,00,000
+      assetInvestedCents: 5_000_000, // ₹50,000
+      totalProfitCents: 23_300_000, // ₹2,33,000
+      allocatedToNextYearCents: 5_000_000, // ₹50,000
+      interestEarnedCents: 500_000, // ₹5,000
+      additionalInvestmentCents: 1_000_000, // ₹10,000
+    });
+    assert.equal(res.remainingCapitalCents, 5_000_000);
+    assert.equal(res.excessFundedCents, 0);
+    assert.equal(res.allocatedToNextYearCents, 5_000_000);
+    assert.equal(res.nextYearOpeningCapitalCents, 11_500_000);
+    assert.equal(res.finalProfitCents, 18_300_000);
+
+    // Remaining capital never goes negative when assets exceed opening capital
+    const overspent = computeCapitalRollover({
+      openingCapitalCents: 2_000_000,
+      assetInvestedCents: 5_000_000,
+      totalProfitCents: 10_000_000,
+      allocatedToNextYearCents: 3_000_000,
+    });
+    assert.equal(overspent.remainingCapitalCents, 0);
+    assert.equal(overspent.excessFundedCents, 3_000_000);
+    assert.equal(overspent.nextYearOpeningCapitalCents, 3_000_000);
+
+    // Clamps allocation to available profit and handles zero profit
+    const zeroProfit = computeCapitalRollover({
+      openingCapitalCents: 10_000_000,
+      assetInvestedCents: 5_000_000,
+      totalProfitCents: 0,
+      allocatedToNextYearCents: 5_000_000,
+    });
+    assert.equal(zeroProfit.allocatedToNextYearCents, 0);
+    assert.equal(zeroProfit.nextYearOpeningCapitalCents, 5_000_000);
+    assert.equal(zeroProfit.finalProfitCents, 0);
+  });
 });
 
 describe("admin CRUD Zod validators", () => {
@@ -130,6 +406,18 @@ describe("admin CRUD Zod validators", () => {
     assert.equal(res.success, false);
   });
 
+  it("accepts deactive worker status in employee validator", () => {
+    const res = createEmployeeSchema.safeParse({
+      name: "Test User",
+      email: "test@vetanam.in",
+      role: "Engineer",
+      department: "Engineering",
+      compensationCents: 100_000,
+      status: "deactive",
+    });
+    assert.equal(res.success, true);
+  });
+
   it("accepts valid client, candidate, leave, and approval payloads", () => {
     assert.equal(
       createClientSchema.safeParse({
@@ -140,6 +428,7 @@ describe("admin CRUD Zod validators", () => {
         employeeCount: 40,
         monthlyRetainerCents: 5_000_000,
         nextCycleDate: "2027-01-31T00:00:00Z",
+        status: "deactive",
       }).success,
       true
     );
@@ -266,9 +555,8 @@ describe("admin CRUD Zod validators", () => {
       summary.payrollPendingFromClientCents
     );
     assert.equal(
-      summary.payrollReceivedCents -
-        (summary.payrollPaidCents + summary.payrollPendingToCandidateCents),
-      4_000_000
+      summary.payrollReceivedCents - summary.payrollPaidCents,
+      6_000_000
     );
     assert.equal(summary.companyRevenueCents, 39_000_000);
     assert.equal(summary.companyExpenditureCents, 4_500_000);
@@ -327,5 +615,17 @@ describe("admin CRUD Zod validators", () => {
       }).success,
       true
     );
+  });
+
+  it("maps each role 1:1 to a unique non-overlapping department", () => {
+    const departments = EMPLOYEE_ROLE_OPTIONS.map((role) => ROLE_TO_DEPARTMENT[role]);
+    assert.equal(new Set(departments).size, EMPLOYEE_ROLE_OPTIONS.length);
+    assert.deepEqual(departments, EMPLOYEE_DEPARTMENT_OPTIONS);
+
+    for (const role of EMPLOYEE_ROLE_OPTIONS) {
+      assert.equal(getDepartmentForRole(role), ROLE_TO_DEPARTMENT[role]);
+    }
+    assert.equal(getDepartmentForRole(""), undefined);
+    assert.equal(getDepartmentForRole("Unknown Role"), undefined);
   });
 });

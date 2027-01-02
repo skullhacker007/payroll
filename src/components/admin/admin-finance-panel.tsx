@@ -20,6 +20,11 @@ interface AdminFinanceLedgerProps {
   title: string;
   entries: FinanceEntryRecord[];
   clients?: ClientAccount[];
+  allowedTypes?: FinanceEntryType[];
+  /** Optional multi-scope filter used on Payroll Analysis (phoenix | payroll | all). */
+  scopeFilter?: "all" | "phoenix" | "payroll";
+  /** When true, payroll scope excludes paid/pending_payable entries in rows, filters, and form. */
+  hidePayrollPayouts?: boolean;
   onDataChange: () => Promise<void>;
 }
 
@@ -50,6 +55,9 @@ export function AdminFinanceLedger({
   title,
   entries,
   clients = [],
+  allowedTypes,
+  scopeFilter,
+  hidePayrollPayouts = false,
   onDataChange,
 }: AdminFinanceLedgerProps) {
   const toast = useToast();
@@ -58,7 +66,22 @@ export function AdminFinanceLedger({
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const [entryType, setEntryType] = useState<FinanceEntryType>("received");
+  const effectiveScope: FinanceScope =
+    scopeFilter === "phoenix" ? "company" : scope;
+  const availableTypes = useMemo<FinanceEntryType[]>(() => {
+    const base: FinanceEntryType[] =
+      allowedTypes && allowedTypes.length > 0
+        ? allowedTypes
+        : ["received", "paid", "pending_receivable", "pending_payable"];
+    if (hidePayrollPayouts && effectiveScope === "payroll") {
+      return base.filter((t) => t === "received" || t === "pending_receivable");
+    }
+    return base;
+  }, [allowedTypes, hidePayrollPayouts, effectiveScope]);
+
+  const defaultEntryType: FinanceEntryType = availableTypes[0] ?? "received";
+
+  const [entryType, setEntryType] = useState<FinanceEntryType>(defaultEntryType);
   const [partyName, setPartyName] = useState("");
   const [clientId, setClientId] = useState("");
   const [amountInr, setAmountInr] = useState("");
@@ -68,21 +91,39 @@ export function AdminFinanceLedger({
   const [status, setStatus] = useState<FinanceEntryStatus>("open");
   const [description, setDescription] = useState("");
 
-  const labels = TYPE_LABELS[scope];
-  const scopedEntries = useMemo(
-    () => entries.filter((e) => e.scope === scope),
-    [entries, scope]
-  );
+  const labels = TYPE_LABELS[effectiveScope];
+  const scopedEntries = useMemo(() => {
+    const allowedSet = new Set(availableTypes);
+    return entries.filter((e) => {
+      if (scopeFilter === "phoenix" && e.scope !== "company") return false;
+      if (scopeFilter === "payroll" && e.scope !== "payroll") return false;
+      if (!scopeFilter && e.scope !== scope) return false;
+      if (hidePayrollPayouts && e.scope === "payroll") {
+        if (e.entryType === "paid" || e.entryType === "pending_payable") {
+          return false;
+        }
+      }
+      return allowedSet.has(e.entryType);
+    });
+  }, [entries, scope, scopeFilter, availableTypes, hidePayrollPayouts]);
+  const activeTypeFilter =
+    typeFilter !== "all" && availableTypes.includes(typeFilter)
+      ? typeFilter
+      : "all";
   const filteredEntries = useMemo(
     () =>
-      typeFilter === "all"
+      activeTypeFilter === "all"
         ? scopedEntries
-        : scopedEntries.filter((e) => e.entryType === typeFilter),
-    [scopedEntries, typeFilter]
+        : scopedEntries.filter((e) => e.entryType === activeTypeFilter),
+    [scopedEntries, activeTypeFilter]
   );
 
+  const activeEntryType: FinanceEntryType = availableTypes.includes(entryType)
+    ? entryType
+    : defaultEntryType;
+
   const resetForm = () => {
-    setEntryType("received");
+    setEntryType(defaultEntryType);
     setPartyName("");
     setClientId("");
     setAmountInr("");
@@ -106,15 +147,17 @@ export function AdminFinanceLedger({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          scope,
-          entryType,
+          scope: effectiveScope,
+          entryType: activeEntryType,
           partyName: partyName.trim(),
-          clientId: scope === "payroll" && clientId ? clientId : null,
+          clientId: effectiveScope === "payroll" && clientId ? clientId : null,
           amountCents: Math.round(amountNum * 100),
           entryDate,
           description: description.trim() || null,
           status:
-            entryType === "received" || entryType === "paid" ? "settled" : status,
+            activeEntryType === "received" || activeEntryType === "paid"
+              ? "settled"
+              : status,
         }),
       });
       const data = await response.json().catch(() => null);
@@ -196,17 +239,18 @@ export function AdminFinanceLedger({
         <div className="flex flex-wrap items-center gap-2">
           <select
             aria-label="Filter entries by type"
-            value={typeFilter}
+            value={activeTypeFilter}
             onChange={(e) =>
               setTypeFilter(e.target.value as "all" | FinanceEntryType)
             }
             className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:rounded-lg sm:text-xs"
           >
             <option value="all">All Types</option>
-            <option value="received">{labels.received}</option>
-            <option value="paid">{labels.paid}</option>
-            <option value="pending_receivable">{labels.pending_receivable}</option>
-            <option value="pending_payable">{labels.pending_payable}</option>
+            {availableTypes.map((type) => (
+              <option key={type} value={type}>
+                {labels[type]}
+              </option>
+            ))}
           </select>
 
           <button
@@ -244,16 +288,15 @@ export function AdminFinanceLedger({
               </label>
               <select
                 id={`${scope}-type`}
-                value={entryType}
+                value={activeEntryType}
                 onChange={(e) => setEntryType(e.target.value as FinanceEntryType)}
                 className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
               >
-                <option value="received">{labels.received}</option>
-                <option value="paid">{labels.paid}</option>
-                <option value="pending_receivable">
-                  {labels.pending_receivable}
-                </option>
-                <option value="pending_payable">{labels.pending_payable}</option>
+                {availableTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {labels[type]}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -293,7 +336,7 @@ export function AdminFinanceLedger({
               />
             </div>
 
-            {scope === "payroll" && clients.length > 0 && (
+            {effectiveScope === "payroll" && clients.length > 0 && (
               <div className="space-y-1">
                 <label
                   htmlFor={`${scope}-client`}
@@ -334,8 +377,8 @@ export function AdminFinanceLedger({
               />
             </div>
 
-            {(entryType === "pending_receivable" ||
-              entryType === "pending_payable") && (
+            {(activeEntryType === "pending_receivable" ||
+              activeEntryType === "pending_payable") && (
               <div className="space-y-1">
                 <label
                   htmlFor={`${scope}-status`}
@@ -421,7 +464,7 @@ export function AdminFinanceLedger({
                       </td>
                       <td className="px-5 py-3.5">
                         <Badge variant={badgeForType(entry.entryType)}>
-                          {labels[entry.entryType]}
+                          {TYPE_LABELS[entry.scope][entry.entryType]}
                         </Badge>
                       </td>
                       <td className="px-5 py-3.5">

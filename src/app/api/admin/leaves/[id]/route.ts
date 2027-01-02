@@ -7,7 +7,7 @@ import {
 } from "@/lib/validators/admin";
 import {
   handleDbError,
-  requireAdminMutation,
+  requireHrPermissionMutation,
 } from "@/server/security/admin-api";
 import {
   getPrimaryOrganizationId,
@@ -17,7 +17,13 @@ import {
 type RouteContext = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const auth = await requireAdminMutation(request, "admin-leaves-patch", 40);
+  const auth = await requireHrPermissionMutation(
+    request,
+    "leaves",
+    "edit",
+    "admin-leaves-patch",
+    40
+  );
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;
@@ -93,7 +99,13 @@ export async function PATCH(request: Request, context: RouteContext) {
 }
 
 export async function DELETE(request: Request, context: RouteContext) {
-  const auth = await requireAdminMutation(request, "admin-leaves-delete", 20);
+  const auth = await requireHrPermissionMutation(
+    request,
+    "leaves",
+    "delete",
+    "admin-leaves-delete",
+    20
+  );
   if (!auth.ok) return auth.response;
 
   const { id } = await context.params;

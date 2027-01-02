@@ -7,13 +7,21 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { useToast } from "@/components/ui/toast";
 import { parseApiError } from "@/lib/api-toast";
-import { DIRECT_EMPLOYER_NAME } from "@/lib/admin-constants";
+import {
+  DIRECT_EMPLOYER_NAME,
+  EMPLOYEE_DEPARTMENT_OPTIONS,
+  EMPLOYEE_ROLE_OPTIONS,
+  getDepartmentForRole,
+  inferPaidCategory,
+} from "@/lib/admin-constants";
 import { formatCurrency, formatStatusLabel } from "@/lib/utils";
 import type {
   ClientAccount,
+  FinanceEntryRecord,
   SalaryRangeBucket,
   WorkerSummary,
 } from "@/types/domain";
+import { AdminFinanceLedger } from "./admin-finance-panel";
 import { SalaryRangeChart } from "./salary-range-chart";
 
 interface AdminEmployeesContactsPanelProps {
@@ -24,6 +32,8 @@ interface AdminEmployeesContactsPanelProps {
     payroll: SalaryRangeBucket[];
     phoenix: SalaryRangeBucket[];
   };
+  financeEntries: FinanceEntryRecord[];
+  scopeFilter: "phoenix" | "payroll" | "all";
   onDataChange: () => Promise<void>;
 }
 
@@ -31,6 +41,8 @@ export function AdminEmployeesContactsPanel({
   employees,
   clients,
   salaryRanges,
+  financeEntries,
+  scopeFilter,
   onDataChange,
 }: AdminEmployeesContactsPanelProps) {
   const toast = useToast();
@@ -47,10 +59,24 @@ export function AdminEmployeesContactsPanel({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState("");
-  const [department, setDepartment] = useState("Operations");
+  const [department, setDepartment] = useState("");
   const [clientId, setClientId] = useState("");
   const [salaryInr, setSalaryInr] = useState("");
   const [status, setStatus] = useState<WorkerSummary["status"]>("active");
+
+  const roleOptions = useMemo(() => {
+    const set = new Set<string>(EMPLOYEE_ROLE_OPTIONS);
+    if (role.trim()) set.add(role.trim());
+    return Array.from(set);
+  }, [role]);
+
+  const departmentOptions = useMemo(() => {
+    const mapped = getDepartmentForRole(role);
+    if (mapped) return [mapped];
+    const set = new Set<string>(EMPLOYEE_DEPARTMENT_OPTIONS);
+    if (department.trim()) set.add(department.trim());
+    return Array.from(set);
+  }, [role, department]);
 
   const phoenixCount = employees.filter((e) => !e.clientId).length;
   const payrollCount = employees.length - phoenixCount;
@@ -60,14 +86,38 @@ export function AdminEmployeesContactsPanel({
   const payrollSalary = employees
     .filter((e) => Boolean(e.clientId))
     .reduce((sum, e) => sum + e.compensationCents, 0);
+  const employeeOnlyFinanceEntries = useMemo(
+    () =>
+      financeEntries.filter((e) => {
+        const cat = inferPaidCategory(e);
+        return cat === "Salaries" || cat === "Payrolls";
+      }),
+    [financeEntries]
+  );
+  const scopedFinanceEntries = useMemo(
+    () =>
+      employeeOnlyFinanceEntries.filter((e) => {
+        if (scopeFilter === "phoenix") return e.scope === "company";
+        if (scopeFilter === "payroll") return e.scope === "payroll";
+        return true;
+      }),
+    [employeeOnlyFinanceEntries, scopeFilter]
+  );
+  const candidatePaidCents = scopedFinanceEntries
+    .filter((e) => e.entryType === "paid")
+    .reduce((sum, e) => sum + e.amountCents, 0);
+  const candidatePendingCents = scopedFinanceEntries
+    .filter((e) => e.entryType === "pending_payable" && e.status === "open")
+    .reduce((sum, e) => sum + e.amountCents, 0);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return employees
       .filter((emp) => {
-        if (groupFilter === "phoenix" && emp.clientId) return false;
-        if (groupFilter === "payroll" && !emp.clientId) return false;
+        if (scopeFilter === "phoenix" && emp.clientId) return false;
+        if (scopeFilter === "payroll" && !emp.clientId) return false;
         if (
+          scopeFilter !== "phoenix" &&
           groupFilter !== "all" &&
           groupFilter !== "phoenix" &&
           groupFilter !== "payroll" &&
@@ -91,7 +141,7 @@ export function AdminEmployeesContactsPanel({
         if (aIsPhoenix !== bIsPhoenix) return aIsPhoenix - bIsPhoenix;
         return a.name.localeCompare(b.name);
       });
-  }, [employees, groupFilter, query]);
+  }, [employees, scopeFilter, groupFilter, query]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -106,7 +156,7 @@ export function AdminEmployeesContactsPanel({
     setEmail("");
     setPhone("");
     setRole("");
-    setDepartment("Operations");
+    setDepartment("");
     setClientId("");
     setSalaryInr("");
     setStatus("active");
@@ -244,13 +294,15 @@ export function AdminEmployeesContactsPanel({
         all={salaryRanges.all}
         payroll={salaryRanges.payroll}
         phoenix={salaryRanges.phoenix}
+        scope={scopeFilter}
+        hideScopeToggle
         title="Salaries Breakdown"
       />
 
       <Card className="rounded-2xl border-slate-200/90">
         <CardHeader className="flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>Employees Contact List</CardTitle>
+            <CardTitle>Employees List</CardTitle>
             <Badge variant="neutral">{filtered.length}</Badge>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -271,25 +323,26 @@ export function AdminEmployeesContactsPanel({
               />
             </div>
 
-            <select
-              aria-label="Filter employees by company or client"
-              value={groupFilter}
-              onChange={(e) => {
-                setGroupFilter(e.target.value);
-                setPage(1);
-              }}
-              className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:rounded-lg sm:text-sm"
-            >
-              <option value="all">All ({employees.length})</option>
-              <option value="phoenix">
-                {DIRECT_EMPLOYER_NAME} ({phoenixCount})
-              </option>
-              {clients.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+            {scopeFilter !== "phoenix" && (
+              <select
+                aria-label="Filter employees by client"
+                value={groupFilter}
+                onChange={(e) => {
+                  setGroupFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:rounded-lg sm:text-sm"
+              >
+                <option value="all">
+                  All {scopeFilter === "payroll" ? "Clients" : "Groups"}
                 </option>
-              ))}
-            </select>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
             <button
               type="button"
@@ -359,25 +412,43 @@ export function AdminEmployeesContactsPanel({
                 <label htmlFor="emp-role" className="text-xs font-medium text-slate-700">
                   Role
                 </label>
-                <input
+                <select
                   id="emp-role"
                   required
                   value={role}
-                  onChange={(e) => setRole(e.target.value)}
+                  onChange={(e) => {
+                    const nextRole = e.target.value;
+                    setRole(nextRole);
+                    setDepartment(getDepartmentForRole(nextRole) ?? "");
+                  }}
                   className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
-                />
+                >
+                  <option value="">Select role</option>
+                  {roleOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label htmlFor="emp-dept" className="text-xs font-medium text-slate-700">
                   Department
                 </label>
-                <input
+                <select
                   id="emp-dept"
                   required
                   value={department}
                   onChange={(e) => setDepartment(e.target.value)}
                   className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-[#0A2540] focus:border-[#0B5FFF] focus:outline-none sm:min-h-10 sm:text-sm"
-                />
+                >
+                  <option value="">Select department</option>
+                  {departmentOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1">
                 <label htmlFor="emp-client" className="text-xs font-medium text-slate-700">
@@ -427,6 +498,7 @@ export function AdminEmployeesContactsPanel({
                   <option value="active">Active</option>
                   <option value="paused">Paused</option>
                   <option value="needs_review">Needs Review</option>
+                  <option value="deactive">Deactive</option>
                 </select>
               </div>
               <div className="flex justify-end sm:col-span-2 lg:col-span-4">
@@ -503,7 +575,9 @@ export function AdminEmployeesContactsPanel({
                             ? "success"
                             : emp.status === "paused"
                               ? "warning"
-                              : "danger"
+                              : emp.status === "deactive"
+                                ? "neutral"
+                                : "danger"
                         }
                       >
                         {formatStatusLabel(emp.status)}
@@ -547,6 +621,47 @@ export function AdminEmployeesContactsPanel({
           onPageChange={setPage}
         />
       </Card>
+
+      <section className="space-y-4">
+        <div className="grid gap-3.5 sm:grid-cols-2">
+          <Card className="rounded-2xl border-slate-200/90">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-slate-500">
+                Paid to Candidate
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold text-[#0A2540] tabular-nums">
+                {formatCurrency(candidatePaidCents)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Disbursed payroll payouts
+              </p>
+            </CardContent>
+          </Card>
+          <Card className="rounded-2xl border-slate-200/90">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-slate-500">
+                Pending to Candidate
+              </p>
+              <p className="mt-1.5 text-2xl font-semibold text-amber-800 tabular-nums">
+                {formatCurrency(candidatePendingCents)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Open candidate payables
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+
+        <AdminFinanceLedger
+          scope="payroll"
+          scopeFilter={scopeFilter}
+          title="Paid to Candidate Details"
+          entries={employeeOnlyFinanceEntries}
+          clients={clients}
+          allowedTypes={["paid", "pending_payable"]}
+          onDataChange={onDataChange}
+        />
+      </section>
     </div>
   );
 }

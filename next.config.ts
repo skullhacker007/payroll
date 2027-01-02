@@ -47,6 +47,21 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
+    const noStoreHeaders = [
+      {
+        key: "Cache-Control",
+        value: "no-store, no-cache, must-revalidate, private",
+      },
+      { key: "Pragma", value: "no-cache" },
+      { key: "Expires", value: "0" },
+    ];
+    const noIndexHeaders = [
+      {
+        key: "X-Robots-Tag",
+        value: "noindex, nofollow, noarchive, nosnippet",
+      },
+    ];
+
     return [
       {
         source: "/(.*)",
@@ -54,27 +69,31 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/login",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "no-store, no-cache, must-revalidate, private",
-          },
-          { key: "Pragma", value: "no-cache" },
-        ],
+        headers: noStoreHeaders,
+      },
+      {
+        source: "/hr-login",
+        headers: [...noIndexHeaders, ...noStoreHeaders],
       },
       {
         source: "/access/:path*",
-        headers: [
-          {
-            key: "X-Robots-Tag",
-            value: "noindex, nofollow, noarchive, nosnippet",
-          },
-          {
-            key: "Cache-Control",
-            value: "no-store, no-cache, must-revalidate, private",
-          },
-          { key: "Pragma", value: "no-cache" },
-        ],
+        headers: [...noIndexHeaders, ...noStoreHeaders],
+      },
+      {
+        source: "/admin/:path*",
+        headers: [...noIndexHeaders, ...noStoreHeaders],
+      },
+      {
+        source: "/hr/:path*",
+        headers: [...noIndexHeaders, ...noStoreHeaders],
+      },
+      {
+        source: "/user/:path*",
+        headers: [...noIndexHeaders, ...noStoreHeaders],
+      },
+      {
+        source: "/api/:path*",
+        headers: [...noIndexHeaders, ...noStoreHeaders],
       },
     ];
   },

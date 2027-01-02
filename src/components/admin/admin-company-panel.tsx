@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
+import { computeCapitalRollover } from "@/lib/admin-constants";
 import { parseApiError } from "@/lib/api-toast";
 import { formatCurrency, formatDate, formatStatusLabel } from "@/lib/utils";
 import type {
@@ -49,6 +50,9 @@ export function AdminCompanyPanel({
   const [category, setCategory] = useState<InvestmentCategory>("working_capital");
   const [investorName, setInvestorName] = useState("");
   const [amountInr, setAmountInr] = useState("");
+  const [rolloverInr, setRolloverInr] = useState("0");
+  const [interestInr, setInterestInr] = useState("0");
+  const [extraInvestInr, setExtraInvestInr] = useState("0");
   const [investedDate, setInvestedDate] = useState(() =>
     new Date().toISOString().slice(0, 10)
   );
@@ -129,141 +133,270 @@ export function AdminCompanyPanel({
 
   const safeNum = (val: unknown) =>
     typeof val === "number" && Number.isFinite(val) ? val : 0;
-  const companyExpenditureCents =
-    safeNum(s.companyExpenditureCents) ||
-    safeNum(s.companyPaidCents) + safeNum(s.companyHoldPayableCents);
-  const totalExpenditureCents =
-    safeNum(s.totalExpenditureCents) ||
-    companyExpenditureCents +
-      safeNum(s.payrollPaidCents) +
-      safeNum(s.payrollPendingToCandidateCents);
 
-  const currentAccountBalanceCents =
-    typeof s.currentAccountBalanceCents === "number" &&
-    Number.isFinite(s.currentAccountBalanceCents)
-      ? s.currentAccountBalanceCents
-      : safeNum(s.capitalInvestmentCents) +
-        safeNum(s.companyReceivedCents) +
-        safeNum(s.payrollReceivedCents) -
-        safeNum(s.companyPaidCents) -
-        safeNum(s.payrollPaidCents);
+  const totalPendingInCents =
+    safeNum(s.companyPendingReceivableCents) +
+    safeNum(s.payrollPendingFromClientCents);
+  const totalHoldOutCents =
+    safeNum(s.companyHoldPayableCents) +
+    safeNum(s.payrollPendingToCandidateCents);
+  const totalReceivedCents =
+    safeNum(s.companyReceivedCents) + safeNum(s.payrollReceivedCents);
+  const totalPaidCents =
+    safeNum(s.companyPaidCents) + safeNum(s.payrollPaidCents);
+  const netCashProfitCents = totalReceivedCents - totalPaidCents;
+  const projectedProfitCents =
+    totalReceivedCents + totalPendingInCents - (totalPaidCents + totalHoldOutCents);
+  const finalAccountBalanceCents =
+    safeNum(s.capitalInvestmentCents) + netCashProfitCents;
 
-  const primaryAccountKpis = [
+  const toPositiveCents = (raw: string) => {
+    const parsed = Number.parseFloat(raw || "0");
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 100) : 0;
+  };
+  const rollover = computeCapitalRollover({
+    openingCapitalCents: safeNum(s.capitalInvestmentCents),
+    assetInvestedCents: safeNum(s.assetPurchaseTotalCents),
+    totalProfitCents: netCashProfitCents,
+    allocatedToNextYearCents: toPositiveCents(rolloverInr),
+    interestEarnedCents: toPositiveCents(interestInr),
+    additionalInvestmentCents: toPositiveCents(extraInvestInr),
+  });
+
+  const financialKpis = [
     {
-      label: "Current Account Balance",
-      value: formatCurrency(currentAccountBalanceCents),
-      sub: "Capital & inflows − outflows",
-      icon: Wallet,
-      accent:
-        currentAccountBalanceCents >= 0
-          ? "bg-emerald-50 text-emerald-700"
-          : "bg-rose-50 text-rose-700",
+      label: "Capital Amount",
+      value: formatCurrency(safeNum(s.capitalInvestmentCents)),
+      sub: `${investments.length} capital ${investments.length === 1 ? "entry" : "entries"}`,
+      icon: IndianRupee,
+      accent: "bg-blue-50 text-[#0B5FFF]",
+      featured: false,
     },
     {
       label: "Total Investment",
-      value: formatCurrency(safeNum(s.totalInvestmentCents)),
-      sub: `${s.totalAssetsCount} ${s.totalAssetsCount === 1 ? "asset" : "assets"} bought`,
+      value: formatCurrency(safeNum(s.assetPurchaseTotalCents)),
+      sub: `${s.totalAssetsCount} ${s.totalAssetsCount === 1 ? "asset" : "assets"} · Current ${formatCurrency(safeNum(s.totalAssetsValueCents))}`,
       icon: PiggyBank,
       accent: "bg-indigo-50 text-indigo-700",
+      featured: false,
     },
     {
-      label: "Total Expenditure",
-      value: formatCurrency(totalExpenditureCents),
-      sub: "Salaries, rent & non-return",
-      icon: Receipt,
-      accent: "bg-rose-50 text-rose-700",
-    },
-  ];
-
-  const companyKpis = [
-    {
-      label: "Total Revenue",
-      value: formatCurrency(s.companyRevenueCents),
-      sub: "Received + pending",
+      label: "Total Received",
+      value: formatCurrency(totalReceivedCents),
+      sub: `Phoenix ${formatCurrency(safeNum(s.companyReceivedCents))} · Payroll ${formatCurrency(safeNum(s.payrollReceivedCents))}`,
       icon: TrendingUp,
-      accent: "bg-blue-50 text-[#0B5FFF]",
-    },
-    {
-      label: "Total Profit",
-      value: formatCurrency(s.companyTotalProfitCents),
-      sub: "Revenue − expenditure",
-      icon: IndianRupee,
-      accent:
-        s.companyTotalProfitCents >= 0
-          ? "bg-emerald-50 text-emerald-700"
-          : "bg-rose-50 text-rose-700",
+      accent: "bg-emerald-50 text-emerald-700",
+      featured: false,
     },
     {
       label: "Pending Amount",
-      value: formatCurrency(s.companyPendingReceivableCents),
-      sub: "To receive",
+      value: formatCurrency(totalPendingInCents),
+      sub: `Phoenix ${formatCurrency(safeNum(s.companyPendingReceivableCents))} · Payroll ${formatCurrency(safeNum(s.payrollPendingFromClientCents))}`,
       icon: ArrowDownLeft,
       accent: "bg-amber-50 text-amber-800",
+      featured: false,
+    },
+    {
+      label: "Total Paid",
+      value: formatCurrency(totalPaidCents),
+      sub: `Phoenix ${formatCurrency(safeNum(s.companyPaidCents))} · Payroll ${formatCurrency(safeNum(s.payrollPaidCents))}`,
+      icon: Receipt,
+      accent: "bg-rose-50 text-rose-700",
+      featured: false,
     },
     {
       label: "Hold Amount",
-      value: formatCurrency(s.companyHoldPayableCents),
-      sub: "To pay",
+      value: formatCurrency(totalHoldOutCents),
+      sub: `Phoenix ${formatCurrency(safeNum(s.companyHoldPayableCents))} · Payroll ${formatCurrency(safeNum(s.payrollPendingToCandidateCents))}`,
       icon: Hourglass,
       accent: "bg-slate-100 text-[#0A2540]",
+      featured: false,
+    },
+    {
+      label: "Net Profit (Cash)",
+      value: formatCurrency(netCashProfitCents),
+      sub: `With pending/hold: ${formatCurrency(projectedProfitCents)}`,
+      icon: IndianRupee,
+      accent:
+        netCashProfitCents >= 0
+          ? "bg-emerald-50 text-emerald-700"
+          : "bg-rose-50 text-rose-700",
+      featured: false,
+    },
+    {
+      label: "Final Account Balance",
+      value: formatCurrency(finalAccountBalanceCents),
+      sub: `Capital + received − paid`,
+      icon: Wallet,
+      accent:
+        finalAccountBalanceCents >= 0
+          ? "bg-emerald-400/20 text-emerald-300"
+          : "bg-rose-400/20 text-rose-300",
+      featured: true,
     },
   ];
 
   return (
     <div className="space-y-6">
-      <section className="space-y-3.5">
-        <div className="grid gap-3.5 sm:grid-cols-3">
-          {primaryAccountKpis.map(({ label, value, sub, icon: Icon, accent }) => (
-            <Card key={label} className="rounded-2xl border-slate-200/90">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-xs font-medium text-slate-500">
-                    {label}
-                  </p>
-                  <span
-                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${accent}`}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                </div>
-                <p className="mt-2.5 truncate text-lg font-semibold text-[#0A2540] tabular-nums xl:text-xl">
-                  {value}
+      <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        {financialKpis.map(({ label, value, sub, icon: Icon, accent, featured }) => (
+          <Card
+            key={label}
+            className={
+              featured
+                ? "rounded-2xl border-[#0A2540] bg-[#0A2540] text-white"
+                : "rounded-2xl border-slate-200/90"
+            }
+          >
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p
+                  className={
+                    featured
+                      ? "min-w-0 truncate text-xs font-medium text-slate-300"
+                      : "min-w-0 truncate text-xs font-medium text-slate-500"
+                  }
+                >
+                  {label}
                 </p>
-                <p className="mt-1 truncate text-[11px] text-slate-500">{sub}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-
-        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-          {companyKpis.map(({ label, value, sub, icon: Icon, accent }) => (
-            <Card key={label} className="rounded-2xl border-slate-200/90">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="min-w-0 truncate text-xs font-medium text-slate-500">
-                    {label}
-                  </p>
-                  <span
-                    className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${accent}`}
-                  >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                </div>
-                <p className="mt-2.5 truncate text-lg font-semibold text-[#0A2540] tabular-nums xl:text-xl">
-                  {value}
-                </p>
-                <p className="mt-1 truncate text-[11px] text-slate-500">{sub}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                <span
+                  className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${accent}`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+              </div>
+              <p
+                className={
+                  featured
+                    ? `mt-2.5 truncate text-xl font-semibold tabular-nums xl:text-2xl ${
+                        finalAccountBalanceCents >= 0
+                          ? "text-emerald-300"
+                          : "text-rose-300"
+                      }`
+                    : "mt-2.5 truncate text-lg font-semibold text-[#0A2540] tabular-nums xl:text-xl"
+                }
+              >
+                {value}
+              </p>
+              <p
+                className={
+                  featured
+                    ? "mt-1 truncate text-[11px] text-slate-300"
+                    : "mt-1 truncate text-[11px] text-slate-500"
+                }
+              >
+                {sub}
+              </p>
+            </CardContent>
+          </Card>
+        ))}
       </section>
 
       <Card className="rounded-2xl border-slate-200/90">
+        <CardHeader className="flex-col items-stretch gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0">
+            <CardTitle>Capital Rollover &amp; Final Profit</CardTitle>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Remaining capital stays ≥ ₹0; add profit allocation, interest, and new investment for next year.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:shrink-0">
+            <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-600">
+              <span>From Profit (INR)</span>
+              <input
+                type="number"
+                min={0}
+                step="100"
+                aria-label="Profit allocated to next year capital in INR"
+                value={rolloverInr}
+                onChange={(e) => setRolloverInr(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-right text-base font-medium text-[#0A2540] tabular-nums focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:w-28 sm:rounded-lg sm:text-sm"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-600">
+              <span>Interest (INR)</span>
+              <input
+                type="number"
+                min={0}
+                step="100"
+                aria-label="Interest added to next year capital in INR"
+                value={interestInr}
+                onChange={(e) => setInterestInr(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-right text-base font-medium text-[#0A2540] tabular-nums focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:w-28 sm:rounded-lg sm:text-sm"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-[11px] font-medium text-slate-600">
+              <span>New Investment</span>
+              <input
+                type="number"
+                min={0}
+                step="100"
+                aria-label="Additional investment added to next year capital in INR"
+                value={extraInvestInr}
+                onChange={(e) => setExtraInvestInr(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-right text-base font-medium text-[#0A2540] tabular-nums focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-9 sm:w-28 sm:rounded-lg sm:text-sm"
+              />
+            </label>
+          </div>
+        </CardHeader>
+        <CardContent className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3.5">
+            <p className="text-xs font-medium text-slate-500">Remaining Capital</p>
+            <p className="mt-1.5 text-lg font-semibold text-[#0A2540] tabular-nums">
+              {formatCurrency(rollover.remainingCapitalCents)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-500">
+              {rollover.excessFundedCents > 0
+                ? `${formatCurrency(rollover.excessFundedCents)} funded from profit`
+                : `${formatCurrency(rollover.openingCapitalCents)} − ${formatCurrency(rollover.assetInvestedCents)} assets`}
+            </p>
+          </div>
+          <div className="rounded-xl bg-blue-50/70 p-3.5">
+            <p className="text-xs font-medium text-[#0B5FFF]">Additions to Capital</p>
+            <p className="mt-1.5 text-lg font-semibold text-[#0B5FFF] tabular-nums">
+              {formatCurrency(
+                rollover.allocatedToNextYearCents +
+                  rollover.interestEarnedCents +
+                  rollover.additionalInvestmentCents
+              )}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-600">
+              Profit + interest + investment
+            </p>
+          </div>
+          <div className="rounded-xl bg-emerald-50/80 p-3.5">
+            <p className="text-xs font-medium text-emerald-700">Next Year Opening Capital</p>
+            <p className="mt-1.5 text-lg font-semibold text-emerald-800 tabular-nums">
+              {formatCurrency(rollover.nextYearOpeningCapitalCents)}
+            </p>
+            <p className="mt-1 text-[11px] text-emerald-700/80">
+              Remaining + additions
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#0A2540] p-3.5 text-white">
+            <p className="text-xs font-medium text-slate-300">Final Profit (After Capital)</p>
+            <p
+              className={`mt-1.5 text-lg font-semibold tabular-nums ${
+                rollover.finalProfitCents >= 0 ? "text-emerald-300" : "text-rose-300"
+              }`}
+            >
+              {formatCurrency(rollover.finalProfitCents)}
+            </p>
+            <p className="mt-1 text-[11px] text-slate-300">
+              Profit − {formatCurrency(rollover.allocatedToNextYearCents)} capital
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="rounded-2xl border-slate-200/90">
         <CardHeader className="flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <CardTitle>List of Investments</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>List of Investments (Capital)</CardTitle>
             <Badge variant="info">{investments.length}</Badge>
+            <span className="text-xs font-semibold text-[#0A2540] tabular-nums">
+              {formatCurrency(safeNum(s.capitalInvestmentCents))}
+            </span>
           </div>
           <button
             type="button"

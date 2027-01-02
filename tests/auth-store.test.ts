@@ -1,23 +1,50 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import {
   authenticateUser,
   registerUser,
   upsertOAuthUser,
 } from "../src/server/auth/user-store";
 
+const TEST_ADMIN_PASS = "Test#Admin9!Pass";
+const TEST_EMP_PASS = "Test#Emp9!Pass22";
+
 describe("Backend User Store & Role Separation", () => {
+  const prevEnv = {
+    NODE_ENV: process.env.NODE_ENV,
+    DEV_SEED_ADMIN_PASSWORD: process.env.DEV_SEED_ADMIN_PASSWORD,
+    DEV_SEED_EMPLOYEE_PASSWORD: process.env.DEV_SEED_EMPLOYEE_PASSWORD,
+  };
+
+  before(() => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = "development";
+    process.env.DEV_SEED_ADMIN_PASSWORD = TEST_ADMIN_PASS;
+    process.env.DEV_SEED_EMPLOYEE_PASSWORD = TEST_EMP_PASS;
+    const g = globalThis as unknown as {
+      __agentPayrollUsers?: unknown;
+      __agentPayrollUsersVersion?: unknown;
+    };
+    g.__agentPayrollUsers = undefined;
+    g.__agentPayrollUsersVersion = undefined;
+  });
+
+  after(() => {
+    (process.env as Record<string, string | undefined>).NODE_ENV = prevEnv.NODE_ENV;
+    process.env.DEV_SEED_ADMIN_PASSWORD = prevEnv.DEV_SEED_ADMIN_PASSWORD;
+    process.env.DEV_SEED_EMPLOYEE_PASSWORD = prevEnv.DEV_SEED_EMPLOYEE_PASSWORD;
+  });
+
   it("authenticates seeded admin & user strictly by matching role", () => {
     const adminOk = authenticateUser(
       "admin@agentpayroll.com",
-      "K4$wZ8!nM2@xP9",
+      TEST_ADMIN_PASS,
       "admin"
     );
     assert.equal(adminOk.ok, true);
 
     const adminWrongPortal = authenticateUser(
       "admin@agentpayroll.com",
-      "K4$wZ8!nM2@xP9",
+      TEST_ADMIN_PASS,
       "user"
     );
     assert.equal(adminWrongPortal.ok, false);
@@ -25,7 +52,7 @@ describe("Backend User Store & Role Separation", () => {
 
     const userOk = authenticateUser(
       "employee@agentpayroll.com",
-      "Vtn#R7kQ9!pL2m",
+      TEST_EMP_PASS,
       "user"
     );
     assert.equal(userOk.ok, true);
@@ -86,5 +113,24 @@ describe("Backend User Store & Role Separation", () => {
     });
     assert.equal(escalated.ok, false);
     if (!escalated.ok) assert.equal(escalated.status, 403);
+  });
+
+  it("blocks HR self-registration and OAuth escalation to HR role", () => {
+    const hrSignup = registerUser({
+      name: "Fake HR",
+      email: `fake-hr-${Date.now()}@vetanam.in`,
+      password: "Strong@Password1",
+      role: "hr",
+    });
+    assert.equal(hrSignup.ok, false);
+    if (!hrSignup.ok) assert.equal(hrSignup.status, 403);
+
+    const newOAuthHr = upsertOAuthUser({
+      email: `oauth-hr-${Date.now()}@vetanam.in`,
+      name: "OAuth HR Attacker",
+      requestedRole: "hr",
+    });
+    assert.equal(newOAuthHr.ok, false);
+    if (!newOAuthHr.ok) assert.equal(newOAuthHr.status, 403);
   });
 });

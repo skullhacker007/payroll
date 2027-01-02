@@ -54,6 +54,13 @@ export function checkRateLimit(params: {
   recent.push(now);
   buckets.set(params.key, { timestamps: recent });
 
+  if (buckets.size > 500) {
+    for (const [k, entry] of buckets.entries()) {
+      const latest = entry.timestamps[entry.timestamps.length - 1] ?? 0;
+      if (latest <= cutoff) buckets.delete(k);
+    }
+  }
+
   return {
     allowed: true,
     remaining: Math.max(0, params.limit - recent.length),

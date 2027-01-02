@@ -1,6 +1,6 @@
 export type WorkerType = "agent" | "human";
 
-export type WorkerStatus = "active" | "paused" | "needs_review";
+export type WorkerStatus = "active" | "paused" | "needs_review" | "deactive";
 
 export type PayrollRunStatus =
   | "draft"
@@ -295,7 +295,19 @@ export type AdminTabId =
   | "clients"
   | "company"
   | "assets"
-  | "employees";
+  | "employees"
+  | "hr_access";
+
+export type HrTabId =
+  | "overview"
+  | "assets"
+  | "employees"
+  | "payroll"
+  | "tax"
+  | "benefits"
+  | "leaves"
+  | "lifecycle"
+  | "profile";
 
 export type InvestmentCategory =
   | "equity"
@@ -443,7 +455,7 @@ export interface ClientAccount {
   monthlyRetainerCents: number;
   nextCycleDate: string;
   slaHealth: "healthy" | "watch" | "at_risk";
-  status: "active" | "onboarding" | "paused";
+  status: "active" | "onboarding" | "paused" | "deactive";
 }
 
 export interface LeaveRequestRecord {

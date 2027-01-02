@@ -4,7 +4,16 @@ import { useState } from "react";
 import { ArrowUpRight, Boxes, Plus, Users, Wallet, Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCurrency } from "@/lib/utils";
+import {
+  MONEY_SOURCES,
+  buildPaidRows,
+  matchesDateFilter,
+  type DateFilterState,
+  type ExtraPaidItem,
+  type MoneySource,
+  type PaidCategory,
+} from "@/lib/admin-constants";
+import { formatCurrency, formatDate } from "@/lib/utils";
 import type {
   FinanceEntryRecord,
   OwnerFinancialSummary,
@@ -20,104 +29,77 @@ interface AdminOutflowPanelProps {
     payroll: SalaryRangeBucket[];
     phoenix: SalaryRangeBucket[];
   };
+  dateFilter?: DateFilterState;
 }
 
-type PaidCategory = "Payrolls" | "Assets" | "Salaries" | "Maintenance";
-
 export function AdminOutflowPanel({
-  ownerSummary: s,
   financeEntries,
   salaryRanges,
+  dateFilter,
 }: AdminOutflowPanelProps) {
-  const [extraPaid, setExtraPaid] = useState<
-    { id: string; category: PaidCategory; amountCents: number }[]
-  >([]);
+  const [extraPaid, setExtraPaid] = useState<ExtraPaidItem[]>([]);
   const [showAdd, setShowAdd] = useState(false);
   const [newCategory, setNewCategory] = useState<PaidCategory>("Maintenance");
   const [newAmount, setNewAmount] = useState("");
+  const [newPending, setNewPending] = useState("");
+  const [newDate, setNewDate] = useState(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [sourceFilter, setSourceFilter] = useState<"all" | MoneySource>("all");
 
-  const safeNum = (val: unknown) =>
-    typeof val === "number" && Number.isFinite(val) ? val : 0;
+  const visibleExtraPaid = dateFilter
+    ? extraPaid.filter((r) => matchesDateFilter(r.entryDate, dateFilter))
+    : extraPaid;
 
-  const extraTotalCents = extraPaid.reduce((sum, item) => sum + item.amountCents, 0);
-  const totalPaidCents =
-    safeNum(s.companyPaidCents) + safeNum(s.payrollPaidCents) + extraTotalCents;
+  const { rows: paidRows } = buildPaidRows(financeEntries, visibleExtraPaid);
 
-  const paidByCategory = new Map<PaidCategory, number>([
-    ["Payrolls", 0],
-    ["Assets", 0],
-    ["Salaries", 0],
-    ["Maintenance", 0],
-  ]);
-
-  for (const entry of financeEntries) {
-    if (entry.entryType !== "paid") continue;
-    const text = `${entry.partyName} ${entry.description ?? ""}`;
-    let cat: PaidCategory = "Salaries";
-    if (entry.scope === "payroll") {
-      cat = "Payrolls";
-    } else if (/asset|laptop|hardware|furniture/i.test(text)) {
-      cat = "Assets";
-    } else if (/maint|rent|utilit|repair/i.test(text)) {
-      cat = "Maintenance";
-    }
-    paidByCategory.set(
-      cat,
-      (paidByCategory.get(cat) ?? 0) + safeNum(entry.amountCents)
-    );
-  }
-  for (const item of extraPaid) {
-    paidByCategory.set(
-      item.category,
-      (paidByCategory.get(item.category) ?? 0) + item.amountCents
-    );
-  }
-
-  const paidCategories: {
-    name: PaidCategory;
-    amountCents: number;
-    icon: typeof Wallet;
-    accent: string;
-  }[] = [
-    {
-      name: "Payrolls",
-      amountCents: paidByCategory.get("Payrolls") ?? 0,
-      icon: Wallet,
-      accent: "bg-blue-50 text-[#0B5FFF]",
-    },
-    {
-      name: "Assets",
-      amountCents: paidByCategory.get("Assets") ?? 0,
-      icon: Boxes,
-      accent: "bg-indigo-50 text-indigo-700",
-    },
-    {
-      name: "Salaries",
-      amountCents: paidByCategory.get("Salaries") ?? 0,
-      icon: Users,
-      accent: "bg-amber-50 text-amber-800",
-    },
-    {
-      name: "Maintenance",
-      amountCents: paidByCategory.get("Maintenance") ?? 0,
-      icon: Wrench,
-      accent: "bg-rose-50 text-rose-700",
-    },
-  ];
+  const paidMeta: Record<PaidCategory, { icon: typeof Wallet; accent: string }> = {
+    Payrolls: { icon: Wallet, accent: "bg-blue-50 text-[#0B5FFF]" },
+    Assets: { icon: Boxes, accent: "bg-indigo-50 text-indigo-700" },
+    Salaries: { icon: Users, accent: "bg-amber-50 text-amber-800" },
+    Maintenance: { icon: Wrench, accent: "bg-rose-50 text-rose-700" },
+  };
+  const paidCategories = paidRows.map((row) => ({
+    name: row.category,
+    source: row.source,
+    amountCents: row.paidCents,
+    pendingCents: row.pendingCents,
+    latestDate: row.latestDate,
+    ...paidMeta[row.category],
+  }));
+  const filteredPaidCategories =
+    sourceFilter === "all"
+      ? paidCategories
+      : paidCategories.filter((c) => c.source === sourceFilter);
+  const filteredPaidTotalCents = filteredPaidCategories.reduce(
+    (sum, c) => sum + c.amountCents,
+    0
+  );
+  const filteredPendingPaidCents = filteredPaidCategories.reduce(
+    (sum, c) => sum + c.pendingCents,
+    0
+  );
 
   const handleAdd = (event: React.FormEvent) => {
     event.preventDefault();
-    const parsed = Number.parseFloat(newAmount);
-    if (!Number.isFinite(parsed) || parsed <= 0) return;
+    const parsedPaid = Number.parseFloat(newAmount || "0");
+    const parsedPend = Number.parseFloat(newPending || "0");
+    const paidValid = Number.isFinite(parsedPaid) && parsedPaid >= 0;
+    const pendValid = Number.isFinite(parsedPend) && parsedPend >= 0;
+    if (!paidValid || !pendValid || (parsedPaid <= 0 && parsedPend <= 0)) return;
     setExtraPaid((prev) => [
       ...prev,
       {
         id: `out-${Date.now()}`,
         category: newCategory,
-        amountCents: Math.round(parsed * 100),
+        amountCents: Math.round(parsedPaid * 100),
+        pendingCents: Math.round(parsedPend * 100),
+        entryDate: newDate ? `${newDate}T00:00:00.000Z` : undefined,
       },
     ]);
     setNewAmount("");
+    setNewPending("");
+    setNewDate(new Date().toISOString().slice(0, 10));
     setShowAdd(false);
   };
 
@@ -154,10 +136,22 @@ export function AdminOutflowPanel({
             />
             <CardTitle className="truncate">Total Money Paid</CardTitle>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Badge variant="danger" className="tabular-nums">
-              {formatCurrency(totalPaidCents)}
-            </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter paid by source"
+              value={sourceFilter}
+              onChange={(e) =>
+                setSourceFilter(e.target.value as "all" | MoneySource)
+              }
+              className="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-base font-medium text-[#0A2540] focus:border-[#0B5FFF] focus:bg-white focus:outline-none sm:min-h-8 sm:rounded-lg sm:text-xs"
+            >
+              <option value="all">All Sources</option>
+              {MONEY_SOURCES.map((src) => (
+                <option key={src} value={src}>
+                  {src}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => setShowAdd((prev) => !prev)}
@@ -172,7 +166,7 @@ export function AdminOutflowPanel({
           {showAdd ? (
             <form
               onSubmit={handleAdd}
-              className="grid gap-2.5 border-t border-slate-200/80 bg-slate-50/70 p-3.5 sm:grid-cols-[minmax(0,1fr)_12rem_auto]"
+              className="grid gap-2.5 border-t border-slate-200/80 bg-slate-50/70 p-3.5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_9.5rem_8.5rem_8.5rem_auto]"
             >
               <select
                 aria-label="Expense category"
@@ -188,18 +182,34 @@ export function AdminOutflowPanel({
                 <option value="Maintenance">Maintenance</option>
               </select>
               <input
-                type="number"
+                type="date"
                 required
-                min="1"
+                aria-label="Record date"
+                value={newDate}
+                onChange={(e) => setNewDate(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-base text-black focus:border-[#0B5FFF] focus:outline-none sm:min-h-9 sm:rounded-lg sm:text-sm"
+              />
+              <input
+                type="number"
+                min="0"
                 step="0.01"
-                placeholder="Amount (₹)"
+                placeholder="Paid (₹)"
                 value={newAmount}
                 onChange={(e) => setNewAmount(e.target.value)}
                 className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-black placeholder:text-slate-400 focus:border-[#0B5FFF] focus:outline-none sm:min-h-9 sm:rounded-lg sm:text-sm"
               />
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Pending (₹)"
+                value={newPending}
+                onChange={(e) => setNewPending(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-black placeholder:text-slate-400 focus:border-[#0B5FFF] focus:outline-none sm:min-h-9 sm:rounded-lg sm:text-sm"
+              />
               <button
                 type="submit"
-                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-rose-700 sm:min-h-9 sm:rounded-lg"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-rose-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-rose-700 sm:col-span-2 sm:min-h-9 sm:rounded-lg lg:col-span-1"
               >
                 Save
               </button>
@@ -207,19 +217,28 @@ export function AdminOutflowPanel({
           ) : null}
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[320px] border-collapse text-left text-sm">
+            <table className="w-full min-w-[540px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-y border-slate-200/80 bg-slate-50/80 text-xs font-semibold text-black">
                   <th scope="col" className="px-4 py-2.5">
                     Category
                   </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Source
+                  </th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Date
+                  </th>
                   <th scope="col" className="px-4 py-2.5 text-right">
-                    Amount
+                    Pending
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-right">
+                    Paid Amount
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {paidCategories.map(({ name, amountCents, icon: Icon, accent }) => (
+                {filteredPaidCategories.map(({ name, source, latestDate, amountCents, pendingCents, icon: Icon, accent }) => (
                   <tr key={name} className="bg-white">
                     <td className="px-4 py-3 font-medium text-black">
                       <div className="flex min-w-0 items-center gap-2">
@@ -231,6 +250,17 @@ export function AdminOutflowPanel({
                         <span className="min-w-0 truncate">{name}</span>
                       </div>
                     </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <Badge variant={source === "Phoenix" ? "info" : "success"}>
+                        {source}
+                      </Badge>
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-600 tabular-nums">
+                      {latestDate ? formatDate(latestDate) : "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-amber-800 tabular-nums">
+                      {formatCurrency(pendingCents)}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right font-semibold text-black tabular-nums">
                       {formatCurrency(amountCents)}
                     </td>
@@ -239,11 +269,17 @@ export function AdminOutflowPanel({
               </tbody>
               <tfoot>
                 <tr className="border-t border-slate-200/80 bg-slate-50/70">
-                  <td className="px-4 py-3 text-sm font-semibold text-black">
-                    Total ({paidCategories.length})
+                  <td
+                    colSpan={3}
+                    className="px-4 py-3 text-sm font-semibold text-black"
+                  >
+                    Total ({filteredPaidCategories.length})
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-amber-800 tabular-nums">
+                    {formatCurrency(filteredPendingPaidCents)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-rose-700 tabular-nums">
-                    {formatCurrency(totalPaidCents)}
+                    {formatCurrency(filteredPaidTotalCents)}
                   </td>
                 </tr>
               </tfoot>

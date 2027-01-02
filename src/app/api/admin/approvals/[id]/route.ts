@@ -44,13 +44,30 @@ export async function PATCH(request: Request, context: RouteContext) {
       .where(
         and(
           eq(schema.agentApprovals.id, id),
-          eq(schema.agentApprovals.organizationId, orgId)
+          eq(schema.agentApprovals.organizationId, orgId),
+          eq(schema.agentApprovals.status, "pending")
         )
       )
       .returning();
 
     if (!updated) {
-      return NextResponse.json({ error: "Approval not found" }, { status: 404 });
+      const [existing] = await db
+        .select({ id: schema.agentApprovals.id })
+        .from(schema.agentApprovals)
+        .where(
+          and(
+            eq(schema.agentApprovals.id, id),
+            eq(schema.agentApprovals.organizationId, orgId)
+          )
+        )
+        .limit(1);
+      if (!existing) {
+        return NextResponse.json({ error: "Approval not found" }, { status: 404 });
+      }
+      return NextResponse.json(
+        { error: "This approval has already been decided" },
+        { status: 409 }
+      );
     }
 
     if (

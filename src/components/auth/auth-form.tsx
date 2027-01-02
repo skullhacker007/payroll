@@ -33,6 +33,8 @@ export function AuthForm({
   const router = useRouter();
   const toast = useToast();
   const isAdmin = role === "admin";
+  const isHr = role === "hr";
+  const isPrivileged = isAdmin || isHr;
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
   const [company, setCompany] = useState("");
@@ -53,8 +55,8 @@ export function AuthForm({
   const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
   const [verificationToken, setVerificationToken] = useState<string | null>(null);
 
-  const effectiveMode = isAdmin ? "signin" : mode;
-  const isSignup = effectiveMode === "signup" && !isAdmin;
+  const effectiveMode = isPrivileged ? "signin" : mode;
+  const isSignup = effectiveMode === "signup" && !isPrivileged;
   const normalizedEmail = email.trim().toLowerCase();
   const isEmailVerified =
     Boolean(verificationToken) && verifiedEmail === normalizedEmail;
@@ -111,13 +113,13 @@ export function AuthForm({
   }
 
   async function handleDevAdminLogin() {
-    if (!adminSlug || devDemoLoading || loading) return;
+    if (devDemoLoading || loading) return;
     setDevDemoLoading(true);
     try {
       const response = await fetch("/api/auth/dev-admin-login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: adminSlug }),
+        body: JSON.stringify(adminSlug ? { slug: adminSlug } : {}),
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) {
@@ -128,6 +130,56 @@ export function AuthForm({
         return;
       }
       router.replace(data?.redirectTo ?? "/admin");
+      router.refresh();
+    } catch {
+      toast.error("Network error", "Unable to reach the server.");
+    } finally {
+      setDevDemoLoading(false);
+    }
+  }
+
+  async function handleDevHrLogin() {
+    if (devDemoLoading || loading) return;
+    setDevDemoLoading(true);
+    try {
+      const response = await fetch("/api/auth/dev-hr-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        toast.error(
+          "Demo sign in failed",
+          parseApiError(data, "Unable to sign in right now.")
+        );
+        return;
+      }
+      router.replace(data?.redirectTo ?? "/hr");
+      router.refresh();
+    } catch {
+      toast.error("Network error", "Unable to reach the server.");
+    } finally {
+      setDevDemoLoading(false);
+    }
+  }
+
+  async function handleDevUserLogin() {
+    if (devDemoLoading || loading) return;
+    setDevDemoLoading(true);
+    try {
+      const response = await fetch("/api/auth/dev-user-login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        toast.error(
+          "Demo sign in failed",
+          parseApiError(data, "Unable to sign in right now.")
+        );
+        return;
+      }
+      router.replace(data?.redirectTo ?? "/user");
       router.refresh();
     } catch {
       toast.error("Network error", "Unable to reach the server.");
@@ -301,7 +353,9 @@ export function AuthForm({
         "Redirecting to your workspace..."
       );
       resetFormState();
-      router.push(data?.redirectTo ?? (isAdmin ? "/admin" : "/user"));
+      router.push(
+        data?.redirectTo ?? (isAdmin ? "/admin" : isHr ? "/hr" : "/user")
+      );
       router.refresh();
     } catch {
       toast.error(
@@ -323,12 +377,14 @@ export function AuthForm({
           {effectiveMode === "signin"
             ? isAdmin
               ? "Authorized sign in"
-              : "Sign in"
+              : isHr
+                ? "HR Portal sign in"
+                : "Sign in"
             : "Create account"}
         </h1>
       </div>
 
-      {!isAdmin && (
+      {!isPrivileged && (
         <div
           role="tablist"
           aria-label="Authentication mode"
@@ -364,7 +420,7 @@ export function AuthForm({
       )}
 
       <form onSubmit={handleSubmit} autoComplete="off" className="mt-6 space-y-4">
-        {effectiveMode === "signup" && !isAdmin && (
+        {effectiveMode === "signup" && !isPrivileged && (
           <div className="space-y-4">
             <div className="min-w-0">
               <label
@@ -674,7 +730,77 @@ export function AuthForm({
         </div>
       )}
 
-      {!isAdmin && effectiveMode === "signin" && demoEmail && demoPassword && (
+      {isHr && showDevDemoLogin && (
+        <div className="mt-4">
+          <button
+            type="button"
+            onClick={handleDevHrLogin}
+            disabled={loading || devDemoLoading}
+            aria-busy={devDemoLoading}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-slate-100 px-4 text-sm font-semibold text-[#0A2540] transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5FFF] active:scale-[0.99] disabled:opacity-60"
+          >
+            {devDemoLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Signing in...
+              </>
+            ) : (
+              "Demo HR login"
+            )}
+          </button>
+        </div>
+      )}
+
+      {!isPrivileged && effectiveMode === "signin" && showDevDemoLogin && (
+        <div className="mt-5 pt-4 border-t border-slate-100">
+          <p className="mb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Quick Demo Access
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={handleDevUserLogin}
+              disabled={loading || devDemoLoading}
+              aria-busy={devDemoLoading}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-2 text-xs font-semibold text-[#0A2540] transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5FFF] active:scale-[0.98] disabled:opacity-60"
+            >
+              {devDemoLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                "User"
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleDevHrLogin}
+              disabled={loading || devDemoLoading}
+              aria-busy={devDemoLoading}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-blue-50 px-2 text-xs font-semibold text-[#0B5FFF] transition-colors hover:bg-blue-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5FFF] active:scale-[0.98] disabled:opacity-60"
+            >
+              {devDemoLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                "HR"
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleDevAdminLogin}
+              disabled={loading || devDemoLoading}
+              aria-busy={devDemoLoading}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg bg-slate-100 px-2 text-xs font-semibold text-[#0A2540] transition-colors hover:bg-slate-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B5FFF] active:scale-[0.98] disabled:opacity-60"
+            >
+              {devDemoLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              ) : (
+                "Admin"
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isPrivileged && effectiveMode === "signin" && demoEmail && demoPassword && (
         <div className="mt-5 flex flex-col gap-3 rounded-xl bg-slate-50 p-3 @xs:flex-row @xs:items-center @xs:justify-between">
           <div className="min-w-0">
             <p className="text-[11px] font-medium text-slate-500">

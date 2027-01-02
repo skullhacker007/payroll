@@ -13,7 +13,7 @@ import { isSameOriginRequest } from "@/server/security/csrf";
 
 const devAdminLoginSchema = z
   .object({
-    slug: z.string().min(1),
+    slug: z.string().min(1).optional(),
   })
   .strict();
 
@@ -29,9 +29,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const body = await request.json().catch(() => null);
-  const parsed = devAdminLoginSchema.safeParse(body);
-  if (!parsed.success || !isValidAdminLoginSlug(parsed.data.slug)) {
+  const body = await request.json().catch(() => ({}));
+  const parsed = devAdminLoginSchema.safeParse(body ?? {});
+  if (!parsed.success || (parsed.data.slug && !isValidAdminLoginSlug(parsed.data.slug))) {
     return NextResponse.json(
       { error: "Invalid credentials" },
       { status: 401, headers: { "Cache-Control": "no-store" } }

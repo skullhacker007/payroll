@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
 import { registerAgentSchema } from "../src/lib/validators/agent";
-import { loginSchema, registerSchema } from "../src/lib/validators/auth";
+import {
+  getRoleHomePath,
+  loginSchema,
+  registerSchema,
+} from "../src/lib/validators/auth";
 import { calculatePayrollRequestSchema } from "../src/lib/validators/payroll";
 import {
   extractBearerToken,
@@ -48,11 +52,13 @@ describe("Password Hashing (scrypt)", () => {
     assert.equal(verifyPassword("StrongPass@2027", hashA), true);
     assert.equal(verifyPassword("WrongPass@2027", hashA), false);
     assert.equal(verifyPassword("anything", "malformed-hash"), false);
+    assert.equal(verifyPassword("anything", "salt:zz"), false);
+    assert.equal(verifyPassword("anything", "salt:"), false);
   });
 });
 
 describe("RFC 7519 HS256 JWT", () => {
-  it("signs, verifies, and isolates access vs refresh tokens", () => {
+  it("signs, verifies, and isolates access vs refresh tokens including HR role", () => {
     const access = signJwt(SAMPLE_USER, "access");
     const refresh = signJwt(SAMPLE_USER, "refresh");
 
@@ -60,6 +66,15 @@ describe("RFC 7519 HS256 JWT", () => {
     assert.ok(verifiedAccess);
     assert.equal(verifiedAccess.sub, SAMPLE_USER.userId);
     assert.equal(verifiedAccess.role, "admin");
+
+    const hrToken = signJwt({ ...SAMPLE_USER, role: "hr" }, "access");
+    const verifiedHr = verifyJwt(hrToken, "access");
+    assert.ok(verifiedHr);
+    assert.equal(verifiedHr.role, "hr");
+
+    assert.equal(getRoleHomePath("admin"), "/admin");
+    assert.equal(getRoleHomePath("hr"), "/hr");
+    assert.equal(getRoleHomePath("user"), "/user");
 
     assert.equal(verifyJwt(access, "refresh"), null);
     assert.equal(verifyJwt(refresh, "access"), null);
@@ -141,6 +156,7 @@ describe("XSS, Open Redirect, CSRF & Rate Limit", () => {
 
   it("blocks open redirects and allows only known internal portals", () => {
     assert.equal(safeRedirectPath("/admin/runs"), "/admin/runs");
+    assert.equal(safeRedirectPath("/hr"), "/hr");
     assert.equal(safeRedirectPath("/user"), "/user");
     assert.equal(safeRedirectPath("https://evil.com", "/"), "/");
     assert.equal(safeRedirectPath("//evil.com/phish", "/"), "/");
